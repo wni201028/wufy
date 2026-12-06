@@ -8,6 +8,7 @@ on:
       - "public/**"
       - "android/**"
       - "scripts/android-*.mjs"
+      - "scripts/ci-run.mjs"
       - "capacitor.config.ts"
       - "package*.json"
       - "index.html"
@@ -30,25 +31,31 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout current branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: npm
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Install Android platform
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Use runner Android SDK
+        run: |
+          test -n "$ANDROID_HOME" || { echo "::error::Android SDK is missing on runner"; exit 1; }
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Ensure Android platform
+        run: |
+          if [ ! -d "$ANDROID_HOME/platforms/android-36" ] || [ ! -d "$ANDROID_HOME/build-tools/36.0.0" ]; then
+            node scripts/ci-run.mjs "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          fi
       - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
       - name: Reuse debug-only test signing key when available
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.android/debug.keystore
           key: couv-android-debug-signing-v1
@@ -59,14 +66,14 @@ jobs:
       - name: Build, sync, compile, and lint Android
         run: |
           chmod +x android/gradlew
-          npm run android:apk
+          node scripts/ci-run.mjs npm run android:apk
       - name: Verify APK signature and package
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose artifacts/COUV-debug.apk
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging artifacts/COUV-debug.apk
           cat artifacts/COUV-debug.apk.sha256 >> "$GITHUB_STEP_SUMMARY"
       - name: Upload installable APK and checksum
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: COUV-Android-debug
           path: |
@@ -76,7 +83,7 @@ jobs:
           retention-days: 30
       - name: Upload Android lint report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: android-lint-report
           path: android/app/build/reports/lint-results-debug.html
