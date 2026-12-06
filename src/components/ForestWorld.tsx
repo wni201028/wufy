@@ -4,6 +4,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -18,7 +19,7 @@ interface ForestProps {
   accessory: string;
   lowQuality: boolean;
   still: boolean;
-  flowers: { id: string; color: string; grown: boolean }[];
+  onMove: () => void;
   fallback?: boolean;
 }
 function Orb({
@@ -658,19 +659,6 @@ function World(props: ForestProps) {
           )}
           <Glow position={[0.1, 0.2, 0.6]} scale={1.7} />
         </group>
-        <CouvCharacter {...props} />
-        {props.flowers.map((f, i) => (
-          <Flower
-            key={f.id}
-            position={[
-              -2.1 + (i % 5) * 0.35,
-              0.03,
-              1.3 + Math.floor(i / 5) * 0.3,
-            ]}
-            color={f.color}
-            scale={f.grown ? 1.2 : 0.55}
-          />
-        ))}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0.5]}>
           <ringGeometry args={[1.5, 1.512, 80]} />
           <meshBasicMaterial color="#92bd9c" transparent opacity={0.17} />
@@ -784,109 +772,306 @@ function Fallback(props: ForestProps) {
             style={{ animationDelay: `${i % 5}s` }}
           />
         ))}
-        <g className={props.still ? "" : "svg-couv-float"}>
-          <ellipse
-            cx="500"
-            cy="510"
-            rx="90"
-            ry="15"
-            fill="#081f23"
-            opacity=".5"
-          />
-          <g
-            role="button"
-            tabIndex={0}
-            aria-label="Usap Couv"
-            onClick={props.onPet}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                props.onPet();
-              }
-            }}
-            className="svg-couv"
-          >
-            <path
-              d="M442 448a36 36 0 0 1-16-68 39 39 0 0 1 65-38 40 40 0 0 1 65 17 37 37 0 0 1 26 69 32 32 0 0 1-28 20Z"
-              fill={v.color}
-              stroke={v.dark ? "#6d8992" : "#c7dfd6"}
-              strokeWidth="1.5"
-            />
-            <g fill={v.dark ? "#e3e9de" : "#29434c"}>
-              <ellipse
-                cx="476"
-                cy="406"
-                rx="3.5"
-                ry={v.sleepy || v.calm ? 1.2 : 5}
-              />
-              <ellipse
-                cx="526"
-                cy="406"
-                rx="3.5"
-                ry={v.sleepy || v.calm ? 1.2 : 5}
-              />
-            </g>
-            <path
-              d={v.tears ? "M495 421q6-6 12 0" : "M495 417q6 7 12 0"}
-              fill="none"
-              stroke={v.dark ? "#e3e9de" : "#29434c"}
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </g>
-          {v.lightning && (
-            <g className={props.still ? "" : "lightning-sway"} fill="#f5d084">
-              <path d="m480 302-15 26h12l-6 24 28-33h-15l10-17Z" />
-              <path d="m525 292-15 26h12l-6 24 28-33h-15l10-17Z" />
-            </g>
-          )}
-          {v.tears &&
-            [0, 1, 2, 3, 4, 5].map((i) => (
-              <ellipse
-                key={i}
-                cx={i < 3 ? 476 : 526}
-                cy={422 + (i % 3) * 16}
-                rx="2.5"
-                ry="6"
-                fill="#8cd5eb"
-                className={props.still ? "" : "svg-tear"}
-                style={{ animationDelay: `${(i % 3) * 0.35}s` }}
-              />
-            ))}
-          {v.nervous && (
-            <ellipse
-              cx="500"
-              cy="397"
-              rx="123"
-              ry="33"
-              fill="none"
-              stroke="#9ebfce"
-              strokeDasharray="3 30"
-              opacity=".6"
-            />
-          )}
-        </g>
       </svg>
     </div>
   );
 }
-export default function ForestWorld(props: ForestProps) {
-  const fallback = <Fallback {...props} />;
-  if (props.fallback) return fallback;
+function PetIllustration(props: ForestProps) {
+  const v = emotionVisual(props.feelings);
   return (
-    <Boundary fallback={fallback}>
-      <Canvas
-        shadows={!props.lowQuality}
-        dpr={props.lowQuality ? 1 : [1, 1.5]}
-        orthographic
-        camera={{ position: [0, 7.5, 15], zoom: 80, near: 0.1, far: 80 }}
-        gl={{ antialias: !props.lowQuality, powerPreference: "low-power" }}
+    <svg viewBox="350 260 300 280" aria-hidden="true">
+      {" "}
+      <g>
+        <ellipse
+          cx="500"
+          cy="510"
+          rx="90"
+          ry="15"
+          fill="#081f23"
+          opacity=".5"
+        />
+        <g
+          role="button"
+          tabIndex={0}
+          aria-label="Usap Couv"
+          onClick={props.onPet}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              props.onPet();
+            }
+          }}
+          className="svg-couv"
+        >
+          <path
+            d="M442 448a36 36 0 0 1-16-68 39 39 0 0 1 65-38 40 40 0 0 1 65 17 37 37 0 0 1 26 69 32 32 0 0 1-28 20Z"
+            fill={v.color}
+            stroke={v.dark ? "#6d8992" : "#c7dfd6"}
+            strokeWidth="1.5"
+          />
+          <g fill={v.dark ? "#e3e9de" : "#29434c"}>
+            <ellipse
+              cx="476"
+              cy="406"
+              rx="3.5"
+              ry={
+                v.sleepy || v.calm || props.action.startsWith("rest") ? 1.2 : 5
+              }
+            />
+            <ellipse
+              cx="526"
+              cy="406"
+              rx="3.5"
+              ry={
+                v.sleepy || v.calm || props.action.startsWith("rest") ? 1.2 : 5
+              }
+            />
+          </g>
+          <path
+            d={v.tears ? "M495 421q6-6 12 0" : "M495 417q6 7 12 0"}
+            fill="none"
+            stroke={v.dark ? "#e3e9de" : "#29434c"}
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </g>
+        {v.lightning && (
+          <g className={props.still ? "" : "lightning-sway"} fill="#f5d084">
+            <path d="m480 302-15 26h12l-6 24 28-33h-15l10-17Z" />
+            <path d="m525 292-15 26h12l-6 24 28-33h-15l10-17Z" />
+          </g>
+        )}
+        {v.tears &&
+          [0, 1, 2, 3, 4, 5].map((i) => (
+            <ellipse
+              key={i}
+              cx={i < 3 ? 476 : 526}
+              cy={422 + (i % 3) * 16}
+              rx="2.5"
+              ry="6"
+              fill="#8cd5eb"
+              className={props.still ? "" : "svg-tear"}
+              style={{ animationDelay: `${(i % 3) * 0.35}s` }}
+            />
+          ))}
+        {v.nervous && (
+          <ellipse
+            cx="500"
+            cy="397"
+            rx="123"
+            ry="33"
+            fill="none"
+            stroke="#9ebfce"
+            strokeDasharray="3 30"
+            opacity=".6"
+          />
+        )}
+      </g>
+    </svg>
+  );
+}
+function PetCamera() {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    const c = camera as THREE.OrthographicCamera;
+    c.zoom = size.width / 3.5;
+    c.lookAt(0, 1.65, 0);
+    c.updateProjectionMatrix();
+  }, [camera, size]);
+  return null;
+}
+function PetCanvas(props: ForestProps) {
+  return (
+    <Canvas
+      orthographic
+      dpr={props.lowQuality ? 1 : [1, 1.5]}
+      camera={{ position: [0, 3, 12], near: 0.1, far: 40 }}
+      gl={{
+        alpha: true,
+        antialias: !props.lowQuality,
+        powerPreference: "low-power",
+      }}
+    >
+      <PetCamera />
+      <ambientLight intensity={1.3} color="#b3d7dc" />
+      <directionalLight position={[-3, 5, 5]} intensity={2.5} color="#f3edda" />
+      <pointLight position={[2, 1, 3]} intensity={8} color="#84cdbd" />
+      <CouvCharacter {...props} />
+    </Canvas>
+  );
+}
+export default function ForestWorld(props: ForestProps) {
+  const [point, setPoint] = useState({ x: 0, y: 0 }),
+    [dragging, setDragging] = useState(false);
+  const stage = useRef<HTMLDivElement>(null),
+    drag = useRef<{
+      x: number;
+      y: number;
+      px: number;
+      py: number;
+      distance: number;
+    } | null>(null);
+  function constrain(x: number, y: number) {
+    const box = stage.current?.getBoundingClientRect();
+    const maxX = box
+      ? Math.max(
+          0,
+          Math.min(
+            22,
+            ((box.width - Math.min(box.width * 0.72, 350)) / 2 / box.width) *
+              100,
+          ),
+        )
+      : 15;
+    return {
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      y: Math.max(-12, Math.min(12, y)),
+    };
+  }
+  const fallback = <Fallback {...props} />;
+  return (
+    <div className="companion-world" ref={stage}>
+      <div className="world-background" aria-hidden="true">
+        {props.fallback ? (
+          fallback
+        ) : (
+          <Boundary fallback={fallback}>
+            <Canvas
+              shadows={!props.lowQuality}
+              dpr={props.lowQuality ? 1 : [1, 1.5]}
+              orthographic
+              camera={{ position: [0, 7.5, 15], zoom: 80, near: 0.1, far: 80 }}
+              gl={{
+                antialias: !props.lowQuality,
+                powerPreference: "low-power",
+              }}
+            >
+              <Suspense fallback={null}>
+                <Camera />
+                <World {...props} />
+              </Suspense>
+            </Canvas>
+          </Boundary>
+        )}
+      </div>
+      <div
+        className={`pet-positioner ${dragging ? "dragging" : ""}`}
+        data-x={point.x.toFixed(2)}
+        data-y={point.y.toFixed(2)}
+        style={{
+          left: `${50 + point.x}%`,
+          top: `calc(var(--pet-top, 44%) + ${point.y}%)`,
+        }}
       >
-        <Suspense fallback={null}>
-          <Camera />
-          <World {...props} />
-        </Suspense>
-      </Canvas>
-    </Boundary>
+        <div className="pet-render" aria-hidden="true">
+          {props.fallback ? (
+            <PetIllustration {...props} />
+          ) : (
+            <Boundary fallback={<PetIllustration {...props} />}>
+              <PetCanvas {...props} />
+            </Boundary>
+          )}
+        </div>
+        <button
+          className="pet-handle"
+          aria-label="Couv: sentuh untuk usap, geser atau gunakan tombol panah untuk memindahkan"
+          aria-describedby="pet-help"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            drag.current = {
+              x: e.clientX,
+              y: e.clientY,
+              px: point.x,
+              py: point.y,
+              distance: 0,
+            };
+            setDragging(true);
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current,
+              box = stage.current?.getBoundingClientRect();
+            if (!d || !box) return;
+            const dx = e.clientX - d.x,
+              dy = e.clientY - d.y;
+            d.distance = Math.max(d.distance, Math.hypot(dx, dy));
+            setPoint(
+              constrain(
+                d.px + (dx / box.width) * 100,
+                d.py + (dy / box.height) * 100,
+              ),
+            );
+          }}
+          onPointerUp={(e) => {
+            const d = drag.current;
+            drag.current = null;
+            setDragging(false);
+            if (e.currentTarget.hasPointerCapture(e.pointerId))
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            if (d) {
+              if (d.distance < 7) props.onPet();
+              else props.onMove();
+            }
+          }}
+          onPointerCancel={() => {
+            drag.current = null;
+            setDragging(false);
+          }}
+          onLostPointerCapture={() => {
+            drag.current = null;
+            setDragging(false);
+          }}
+          onClick={(e) => {
+            if (e.detail === 0) props.onPet();
+          }}
+          onKeyDown={(e) => {
+            const directions: Record<string, [number, number]> = {
+              ArrowLeft: [-3, 0],
+              ArrowRight: [3, 0],
+              ArrowUp: [0, -3],
+              ArrowDown: [0, 3],
+            };
+            const d = directions[e.key];
+            if (d) {
+              e.preventDefault();
+              setPoint((p) => constrain(p.x + d[0], p.y + d[1]));
+            }
+            if (e.key === "Home") {
+              e.preventDefault();
+              setPoint({ x: 0, y: 0 });
+            }
+          }}
+        />
+        {props.action.startsWith("feed") && (
+          <span className="pet-treat" aria-hidden="true">
+            ◒
+          </span>
+        )}
+        {props.action.startsWith("rest") && (
+          <span className="pet-rest" aria-hidden="true">
+            z z
+          </span>
+        )}
+        {props.action.startsWith("pet") && (
+          <span key={props.action} className="pet-spark" aria-hidden="true">
+            ✧
+          </span>
+        )}
+      </div>
+      <span className="sr-only" id="pet-help">
+        Sentuh singkat untuk usap. Tahan dan geser untuk memindahkan. Keyboard:
+        panah untuk bergerak, Enter untuk usap, Home untuk kembali ke tengah.
+      </span>
+      {(Math.abs(point.x) > 1 || Math.abs(point.y) > 1) && (
+        <button
+          className="pet-reset text-button"
+          onPointerUp={(e) => {
+            if (e.pointerType === "touch") setPoint({ x: 0, y: 0 });
+          }}
+          onClick={() => setPoint({ x: 0, y: 0 })}
+        >
+          Ke tengah
+        </button>
+      )}
+    </div>
   );
 }

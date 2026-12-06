@@ -12,10 +12,6 @@ import {
   Hand,
   Cookie,
   Moon,
-  ArrowUpRight,
-  Leaf,
-  ShieldCheck,
-  ChevronRight,
   ArrowLeft,
 } from "lucide-react";
 import { Capacitor, SystemBars } from "@capacitor/core";
@@ -36,15 +32,15 @@ import { useAndroidBack } from "./components/useAndroidBack";
 import { EmotionSystem } from "./components/EmotionSystem";
 import { Notes } from "./components/AffirmationLetter";
 import { MiniGames } from "./components/MiniGames";
-import { Profile } from "./components/Profile";
 import { MoodIcon } from "./components/MoodIcon";
+import { Profile } from "./components/Profile";
 import { storeVoice, deleteVoices } from "./game/voice";
 const ForestWorld = lazy(() => import("./components/ForestWorld"));
 const nav: { page: Page; label: string; icon: typeof Cloud }[] = [
   { page: "Home", label: "Bersama", icon: Cloud },
-  { page: "Feelings", label: "Perasaan", icon: Heart },
+  { page: "Feelings", label: "Cerita", icon: Heart },
   { page: "Play", label: "Bermain", icon: Gamepad2 },
-  { page: "Letters", label: "Jejak", icon: NotebookPen },
+  { page: "Letters", label: "Catatan", icon: NotebookPen },
 ];
 export default function App() {
   const [save, setSave] = useState<Save>(loadSave),
@@ -53,13 +49,12 @@ export default function App() {
     [line, setLine] = useState("Aku di sini. Mau ditemani?"),
     [note, setNote] = useState(""),
     [storageError, setStorageError] = useState(false),
-    [full, setFull] = useState(Capacitor.isNativePlatform()),
-    [requestedGame, setRequestedGame] = useState<string | null>(null);
+    [full, setFull] = useState(Capacitor.isNativePlatform());
   const content = useRef<HTMLDivElement>(null),
     counter = useRef(0),
     actionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     interactionLines = useRef<string[]>([]);
-  const audio = useAudio(save.preferences),
+  const audio = useAudio(save.preferences, save.feelings),
     v = emotionVisual(save.feelings);
   useEffect(() => {
     try {
@@ -101,7 +96,6 @@ export default function App() {
   });
   function navigate(next: Page) {
     audio.chime("click");
-    if (next === "Play") setRequestedGame(null);
     setPage(next);
   }
   function liveFeelings(feelings: Mood[]) {
@@ -126,17 +120,23 @@ export default function App() {
             "Kita pelan-pelan saja.",
             "Boleh kok, diam begini.",
           ]
-        : kind === "feed"
+        : kind === "move"
           ? [
-              "Enak. Makasih, ya.",
-              "Camilan kecil, jeda sebentar.",
-              "Mau istirahat sambil di sini?",
+              "Di sini juga nyaman.",
+              "Aku di sini, dekatmu.",
+              "Mau duduk di sebelah sini?",
             ]
-          : [
-              "Aku ikut istirahat di sebelahmu.",
-              "Tidak harus melakukan apa-apa sekarang.",
-              "Kita dengarkan hutan sebentar.",
-            ];
+          : kind === "feed"
+            ? [
+                "Enak. Makasih, ya.",
+                "Camilan kecil, jeda sebentar.",
+                "Mau istirahat sambil di sini?",
+              ]
+            : [
+                "Aku ikut istirahat di sebelahmu.",
+                "Tidak harus melakukan apa-apa sekarang.",
+                "Kita dengarkan hutan sebentar.",
+              ];
     const available = choices.filter(
       (t) => !interactionLines.current.slice(-2).includes(t),
     );
@@ -210,6 +210,8 @@ export default function App() {
   return (
     <div
       className={`app page-${page.toLowerCase()} ${save.preferences.reducedMotion ? "reduced-motion" : ""}`}
+      data-audio-focus={audio.focus}
+      data-soundscape={audio.weather}
       data-lightning={v.lightning}
       data-tears={v.tears}
       data-dark={v.dark}
@@ -228,7 +230,7 @@ export default function App() {
             couv<span className="brand-dot">.</span>
           </span>
         </button>
-        <div className="sanctuary-label">
+        <div className="sanctuary-label" aria-hidden="true">
           <span className="live-dot" />
           HUTAN SENYAP
           <span className="label-separator" />
@@ -279,7 +281,6 @@ export default function App() {
         {worldVisible && (
           <div
             className="forest-scene"
-            role="img"
             aria-label={`Hutan magis. ${save.name}${save.feelings.length ? " merasakan " + save.feelings.map(moodLabel).join(", ") : " menemanimu"}.`}
           >
             <Suspense
@@ -297,7 +298,7 @@ export default function App() {
                 accessory={save.accessory}
                 lowQuality={save.preferences.quality}
                 still={save.preferences.reducedMotion}
-                flowers={save.flowers}
+                onMove={() => interact("move")}
                 fallback={save.preferences.fallback}
               />
             </Suspense>
@@ -306,30 +307,11 @@ export default function App() {
         {page === "Home" && (
           <div className="home-ui">
             <div className="home-heading">
-              <span className="eyebrow">
-                <span />
-                TIDAK PERLU JADI APA-APA
-              </span>
               <h1>
-                Di sini,
-                <br />
-                kamu boleh jeda<span>.</span>
+                {save.name}
+                <span>.</span>
               </h1>
-              <p>Tempat kecil. Tanpa penghakiman.</p>
-            </div>
-            <div className="weather-note">
-              <Moon size={16} strokeWidth={1.2} />
-              <span>
-                {v.lightning
-                  ? "Beri ruang untuk marah"
-                  : v.tears
-                    ? "Boleh ada hujan"
-                    : v.dark
-                      ? "Tidak harus cerah"
-                      : v.nervous
-                        ? "Satu hal setiap kali"
-                        : "Malam yang tenang"}
-              </span>
+              <p>Sentuh untuk usap · geser untuk pindahkan.</p>
             </div>
             <div className="companion-caption">
               <span className="couv-name">
@@ -339,18 +321,6 @@ export default function App() {
               <p key={line} aria-live="polite">
                 {line}
               </p>
-              {save.feelings.includes("Anxious") && (
-                <button
-                  className="text-button"
-                  onClick={() => {
-                    setRequestedGame("breathing");
-                    setPage("Play");
-                  }}
-                >
-                  <WindMark />
-                  Napas bersama, kalau ingin
-                </button>
-              )}
             </div>
             <div className="interaction-dock">
               <button onClick={() => interact("pet")} title="Usap Couv (P)">
@@ -371,58 +341,27 @@ export default function App() {
                 <span>Istirahat</span>
               </button>
             </div>
-            <div className="home-feelings">
-              <button
-                className="subtle-label"
-                onClick={() => navigate("Feelings")}
-              >
-                LAGI TERASA… <ArrowUpRight size={12} />
+            <div className="home-story-actions">
+              <button className="primary" onClick={() => navigate("Feelings")}>
+                <Heart size={16} />
+                Cerita ke Couv
               </button>
-              <div>
-                {(["Calm", "Sad", "Angry", "Disgusted"] as Mood[]).map((m) => (
-                  <button
-                    key={m}
-                    className={save.feelings.includes(m) ? "selected" : ""}
-                    onClick={() =>
-                      liveFeelings(
-                        save.feelings.includes(m)
-                          ? save.feelings.filter((f) => f !== m)
-                          : [...save.feelings, m],
-                      )
-                    }
-                    aria-pressed={save.feelings.includes(m)}
-                    aria-label={moodLabel(m)}
-                  >
-                    <MoodIcon mood={m} size={15} />
-                    {moodLabel(m)}
-                  </button>
-                ))}
-                <button
-                  className="more-feelings"
-                  onClick={() => navigate("Feelings")}
-                  aria-label="Semua perasaan"
-                >
-                  +22
-                </button>
-              </div>
+              <button
+                className="text-button"
+                onClick={() => {
+                  const letter = makeLetter(
+                    save.feelings,
+                    "",
+                    save.name,
+                    save.letters.map((l) => l.message),
+                  );
+                  setSave((s) => ({ ...s, letters: [...s.letters, letter] }));
+                  setLine(letter.message);
+                }}
+              >
+                Dengar afirmasi
+              </button>
             </div>
-            <button className="home-play" onClick={() => navigate("Play")}>
-              <span className="home-play-icon">
-                <Gamepad2 size={23} strokeWidth={1.2} />
-              </span>
-              <span>
-                Main sebentar?<small>Ikuti rasa ingin tahumu.</small>
-              </span>
-              <ChevronRight size={16} />
-            </button>
-            <span className="home-privacy">
-              <ShieldCheck size={11} />
-              Ceritamu tetap di perangkatmu.
-            </span>
-            <span className="home-whisper">
-              <Leaf size={12} />
-              Tidak ada yang perlu dikejar.
-            </span>
           </div>
         )}
         {page !== "Home" && (
@@ -437,7 +376,7 @@ export default function App() {
                 onClick={() => navigate("Home")}
               >
                 <ArrowLeft size={15} />
-                Hutan
+                Kembali ke Couv
               </button>
               {page === "Feelings" && (
                 <EmotionSystem
@@ -451,26 +390,8 @@ export default function App() {
               )}
               {page === "Play" && (
                 <MiniGames
-                  initialGame={requestedGame}
-                  onReward={(n) =>
-                    setSave((s) => ({ ...s, dewdrops: s.dewdrops + n }))
-                  }
                   onSound={audio.chime}
-                  still={save.preferences.reducedMotion}
                   muted={save.preferences.mute}
-                  onGrow={(color) =>
-                    setSave((s) =>
-                      s.flowers.length >= 15
-                        ? s
-                        : {
-                            ...s,
-                            flowers: [
-                              ...s.flowers,
-                              { id: crypto.randomUUID(), color, grown: true },
-                            ],
-                          },
-                    )
-                  }
                 />
               )}
               {page === "Letters" && (
@@ -494,13 +415,6 @@ export default function App() {
                   onName={(name) => setSave((s) => ({ ...s, name }))}
                   onPrefs={preferences}
                   onDelete={clearData}
-                  onAccessory={(accessory) =>
-                    setSave((s) => ({
-                      ...s,
-                      accessory,
-                      owned: [...new Set([...s.owned, accessory])],
-                    }))
-                  }
                 />
               )}
             </div>
@@ -512,7 +426,7 @@ export default function App() {
                 </span>
                 <p>
                   {save.feelings.length
-                    ? "Aku ikut merasakan, bukan menilaimu."
+                    ? "Aku mendengarkan. Tidak harus langsung menemukan jawaban."
                     : "Kamu boleh sekadar duduk di sini."}
                 </p>
                 <div className="selected-feelings">
@@ -544,7 +458,4 @@ export default function App() {
       </nav>
     </div>
   );
-}
-function WindMark() {
-  return <span aria-hidden="true">≈</span>;
 }

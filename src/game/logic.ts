@@ -1,3 +1,4 @@
+import { soundscapes, type Soundscape } from "./audioPolicy.ts";
 import {
   cleanFeelings,
   composeResponse,
@@ -14,8 +15,7 @@ export {
   emotionList,
 } from "./emotions.ts";
 export type { Mood } from "./emotions.ts";
-export type Page =
-  "Home" | "Feelings" | "Letters" | "Play" | "Garden" | "Profile";
+export type Page = "Home" | "Feelings" | "Letters" | "Play" | "Profile";
 export interface Entry {
   id: string;
   date: string;
@@ -48,6 +48,7 @@ export interface Save {
   owned: string[];
   lastGift: string;
   preferences: {
+    soundscape: Soundscape;
     mute: boolean;
     music: number;
     ambient: number;
@@ -74,10 +75,11 @@ export const initialSave: Save = {
   owned: ["None", "Daydream"],
   lastGift: "",
   preferences: {
+    soundscape: "auto",
     mute: true,
-    music: 35,
-    ambient: 45,
-    sfx: 55,
+    music: 25,
+    ambient: 35,
+    sfx: 45,
     quality: false,
     reducedMotion: false,
     fallback: false,
@@ -203,6 +205,8 @@ export function normalizeSave(raw: unknown): Save {
       .slice(0, 15);
   if (isRecord(raw.preferences)) {
     const p = raw.preferences;
+    if (soundscapes.includes(p.soundscape as Soundscape))
+      base.preferences.soundscape = p.soundscape as Soundscape;
     for (const key of ["mute", "quality", "reducedMotion", "fallback"] as const)
       if (typeof p[key] === "boolean") base.preferences[key] = p[key];
     for (const key of ["music", "ambient", "sfx"] as const)

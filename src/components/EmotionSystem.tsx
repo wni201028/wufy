@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useId } from "react";
 import {
   ArrowUpRight,
   Mic,
@@ -8,7 +8,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Play,
-  PenLine,
   ArrowLeft,
   Check,
 } from "lucide-react";
@@ -21,8 +20,10 @@ import {
   type Mood,
 } from "../game/logic";
 import { getVoice } from "../game/voice";
+import { requestAudioFocus } from "../game/audioPolicy";
 import { MoodIcon } from "./MoodIcon";
 function useRecorder() {
+  const owner = `recording-${useId()}`;
   const [recording, setRecording] = useState(false),
     [voice, setVoice] = useState<Blob>(),
     [seconds, setSeconds] = useState(0),
@@ -30,11 +31,13 @@ function useRecorder() {
     [preview, setPreview] = useState("");
   const recorder = useRef<MediaRecorder | null>(null),
     stream = useRef<MediaStream | null>(null),
-    mounted = useRef(true);
+    mounted = useRef(true),
+    pending = useRef(false);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      requestAudioFocus(owner, false);
       if (recorder.current?.state === "recording") recorder.current.stop();
       stream.current?.getTracks().forEach((t) => t.stop());
     };
@@ -61,6 +64,8 @@ function useRecorder() {
       recorder.current?.stop();
       return;
     }
+    if (pending.current) return;
+    pending.current = true;
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
         setError(
@@ -68,6 +73,7 @@ function useRecorder() {
         );
         return;
       }
+      requestAudioFocus(owner, true);
       const media = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!mounted.current) {
         media.getTracks().forEach((t) => t.stop());
@@ -81,6 +87,7 @@ function useRecorder() {
         if (e.data.size) chunks.push(e.data);
       };
       r.onerror = () => {
+        requestAudioFocus(owner, false);
         media.getTracks().forEach((t) => t.stop());
         if (mounted.current) {
           setRecording(false);
@@ -88,6 +95,7 @@ function useRecorder() {
         }
       };
       r.onstop = () => {
+        requestAudioFocus(owner, false);
         media.getTracks().forEach((t) => t.stop());
         if (mounted.current) {
           setVoice(new Blob(chunks, { type: r.mimeType }));
@@ -99,10 +107,14 @@ function useRecorder() {
       r.start();
       setRecording(true);
     } catch {
+      requestAudioFocus(owner, false);
       stream.current?.getTracks().forEach((t) => t.stop());
       setError(
         "Mikrofon belum bisa dipakai. Kamu tetap bisa menulis atau memilih perasaan.",
       );
+    } finally {
+      pending.current = false;
+      if (!mounted.current) requestAudioFocus(owner, false);
     }
   }
   return {
@@ -130,8 +142,7 @@ export function EmotionSystem({
   note: string;
   onNote: (n: string) => void;
 }) {
-  const [writing, setWriting] = useState(!!note),
-    [response, setResponse] = useState(""),
+  const [response, setResponse] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const rec = useRecorder();
@@ -154,103 +165,117 @@ export function EmotionSystem({
   return (
     <section className="feelings-content" aria-label="Perasaan">
       <div className="section-heading">
-        <span className="eyebrow">RUANG UNTUK SEMUANYA</span>
-        <h1>Lagi terasa apa?</h1>
-        <p>Boleh lebih dari satu. Tidak harus dijelaskan.</p>
+        <h1>Aku mendengarkan.</h1>
+        <p>Tulis, rekam, atau cukup pilih perasaan. Semuanya opsional.</p>
       </div>
-      <div className="mood-grid">
-        {emotionList.map((m) => (
+      <details className="feelings-picker">
+        <summary>
+          Pilih perasaan{" "}
+          {feelings.length
+            ? `· ${feelings.map(moodLabel).join(", ")}`
+            : "· boleh lebih dari satu"}
+        </summary>
+        <p className="feature-hint">
+          Sentuh untuk memilih. Sentuh lagi untuk melepas. Couv ikut berubah.
+        </p>
+        <div className="mood-grid">
+          {emotionList.map((m) => (
+            <button
+              key={m.name}
+              className={`mood-card ${feelings.includes(m.name) ? "selected" : ""}`}
+              style={{ "--mood-color": m.color } as React.CSSProperties}
+              aria-pressed={feelings.includes(m.name)}
+              aria-label={m.label}
+              onClick={() => {
+                onChange(
+                  feelings.includes(m.name)
+                    ? feelings.filter((f) => f !== m.name)
+                    : [...feelings, m.name],
+                );
+                setResponse("");
+              }}
+            >
+              <MoodIcon mood={m.name} size={17} />
+              <span>{m.label}</span>
+              {feelings.includes(m.name) && (
+                <Check size={12} className="mood-check" />
+              )}
+            </button>
+          ))}
+        </div>
+        {feelings.length > 0 && (
           <button
-            key={m.name}
-            className={`mood-card ${feelings.includes(m.name) ? "selected" : ""}`}
-            style={{ "--mood-color": m.color } as React.CSSProperties}
-            aria-pressed={feelings.includes(m.name)}
-            aria-label={m.label}
+            className="text-button clear-feelings"
             onClick={() => {
-              onChange(
-                feelings.includes(m.name)
-                  ? feelings.filter((f) => f !== m.name)
-                  : [...feelings, m.name],
-              );
+              onChange([]);
               setResponse("");
             }}
           >
-            <MoodIcon mood={m.name} size={17} />
-            <span>{m.label}</span>
-            {feelings.includes(m.name) && (
-              <Check size={12} className="mood-check" />
-            )}
+            Lepas semua pilihan
           </button>
-        ))}
-      </div>
-      {feelings.length > 0 && (
-        <button
-          className="text-button clear-feelings"
-          onClick={() => {
-            onChange([]);
+        )}
+      </details>
+      <div className="story-editor">
+        <label htmlFor="story">Aku dengar.</label>
+        <textarea
+          id="story"
+          value={note}
+          maxLength={3000}
+          onChange={(e) => {
+            onNote(e.target.value);
             setResponse("");
           }}
-        >
-          Lepas semua pilihan
-        </button>
-      )}
-      {!writing ? (
-        <button className="story-toggle" onClick={() => setWriting(true)}>
-          <PenLine size={17} />
-          <span>Kalau ingin cerita</span>
-          <ArrowUpRight size={16} />
-        </button>
-      ) : (
-        <div className="story-editor">
-          <label htmlFor="story">Aku dengar.</label>
-          <textarea
-            id="story"
-            value={note}
-            maxLength={3000}
-            onChange={(e) => onNote(e.target.value)}
-            placeholder="Mulai dari mana saja…"
-            rows={4}
-          />
-          <div className="record-row">
-            <button
-              className={`text-button ${rec.recording ? "recording" : ""}`}
-              onClick={() => void rec.toggle()}
-            >
-              {rec.recording ? <Square size={14} /> : <Mic size={15} />}
-              {rec.recording
-                ? `Selesai rekam · ${rec.seconds} dtk`
-                : "Rekam suara"}
-            </button>
-            <span>{note.length}/3000</span>
-          </div>
-          {rec.voice && (
-            <div className="voice-preview">
-              <audio controls src={rec.preview} />
-              <button
-                className="icon-button"
-                aria-label="Hapus rekaman"
-                onClick={rec.clear}
-              >
-                <Trash2 size={15} />
-              </button>
-            </div>
-          )}
-          {rec.error && (
-            <p className="inline-error" role="status">
-              {rec.error}
-            </p>
-          )}
-          <small className="privacy-note">
-            <ShieldCheck size={12} /> Tersimpan di perangkatmu. Tidak dikirim ke
-            layanan AI.
-          </small>
+          placeholder="Mulai dari mana saja…"
+          rows={3}
+        />
+        <p className="feature-hint">
+          Tulisan boleh singkat. Rekam maksimal 2 menit; suara latar dijeda.
+        </p>
+        <div className="record-row">
+          <button
+            className={`text-button ${rec.recording ? "recording" : ""}`}
+            onClick={() => {
+              setResponse("");
+              void rec.toggle();
+            }}
+          >
+            {rec.recording ? <Square size={14} /> : <Mic size={15} />}
+            {rec.recording
+              ? `Selesai rekam · ${rec.seconds} dtk`
+              : "Rekam suara"}
+          </button>
+          <span>{note.length}/3000</span>
         </div>
-      )}
+        {rec.voice && (
+          <div className="voice-preview">
+            <audio controls src={rec.preview} />
+            <button
+              className="icon-button"
+              aria-label="Hapus rekaman"
+              onClick={rec.clear}
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
+        )}
+        {rec.error && (
+          <p className="inline-error" role="status">
+            {rec.error}
+          </p>
+        )}
+        <small className="privacy-note">
+          <ShieldCheck size={12} /> Tersimpan di perangkatmu. Tidak dikirim ke
+          layanan AI.
+        </small>
+      </div>
       {error && (
         <p className="inline-error" role="alert">
           {error}
         </p>
       )}
+      <p className="feature-hint">
+        Simpan untuk mendapat tanggapan lokal, bukan penilaian.
+      </p>
       {response ? (
         <div className="companion-response" role="status">
           <span className="response-source">

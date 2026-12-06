@@ -198,7 +198,7 @@ const passages: Record<Mood, string[]> = {
     "Belum tahu jawabannya juga sebuah keadaan.",
     "Kamu tidak perlu langsung memilih arah.",
     "Ada hal yang baru jelas setelah diberi waktu.",
-    "Bingung tidak membuatmu tertinggal.",
+    "Belum punya jawaban tidak harus dipaksakan jadi keputusan.",
   ],
   Numb: [
     "Tidak merasakan banyak hal juga boleh diakui.",
@@ -237,7 +237,7 @@ const passages: Record<Mood, string[]> = {
     "Kamu boleh mengakui keinginanmu tanpa menyalahkan diri.",
   ],
   Missing: [
-    "Rindu tidak selalu punya tempat untuk sampai.",
+    "Rindu kadang datang tanpa ada yang bisa langsung dilakukan.",
     "Seseorang atau sesuatu sedang terasa jauh.",
     "Kamu boleh merindukan tanpa harus mengambil keputusan.",
     "Ada hal yang tetap berarti walau sedang tidak di dekatmu.",
@@ -288,6 +288,10 @@ const endings = [
   "Kalau ingin, kita bisa bermain sebentar.",
   "Tidak harus dibereskan saat ini juga.",
   "Kamu tidak perlu menjelaskan lebih banyak.",
+  "Satu hal saja dulu juga cukup.",
+  "Kamu boleh memilih untuk istirahat sebentar.",
+  "Tidak semuanya harus diputuskan hari ini.",
+  "Kalau mau, beri dirimu waktu sebelum melanjutkan.",
 ];
 const contexts = [
   {
@@ -335,7 +339,7 @@ export function composeResponse(
   random = Math.random,
 ): string {
   const selected = cleanFeelings(feelings);
-  const primary = dominantMood(selected);
+  const primary = selected.length ? dominantMood(selected) : "Other";
   const choices = passages[primary];
   const context = contexts.find((c) => c.test.test(note));
   const mixed =
@@ -357,13 +361,27 @@ export function composeResponse(
         if (context)
           for (const line of context.lines)
             candidates.push(
-              [mix, line, opening, ending].filter(Boolean).join(" "),
+              [mix, line, opening, ...(mix ? [] : [ending])]
+                .filter(Boolean)
+                .join(" "),
             );
         else candidates.push([mix, opening, ending].filter(Boolean).join(" "));
       }
   const available = candidates.filter((c) => !recent.slice(-40).includes(c));
   const pool = available.length ? available : candidates;
-  return pool[
-    Math.min(pool.length - 1, Math.floor(Math.max(0, random()) * pool.length))
+  // Prefer sentences that have not appeared in the last three messages.
+  const lastSentences = recent
+    .slice(-3)
+    .flatMap((s) => s.split(/(?<=[.!?])\s+/));
+  const score = (s: string) =>
+    s.split(/(?<=[.!?])\s+/).filter((line) => lastSentences.includes(line))
+      .length;
+  const bestScore = Math.min(...pool.map(score));
+  const varied = pool.filter((s) => score(s) === bestScore);
+  return varied[
+    Math.min(
+      varied.length - 1,
+      Math.floor(Math.max(0, random()) * varied.length),
+    )
   ];
 }

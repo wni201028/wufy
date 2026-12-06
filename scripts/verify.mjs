@@ -5,6 +5,8 @@ try {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
     reducedMotion: "reduce",
+    hasTouch: true,
+    isMobile: true,
   });
   await context.addInitScript(() => {
     if (!localStorage.getItem("couv-save"))
@@ -25,7 +27,8 @@ try {
     page.getByRole("navigation").getByRole("button", { name, exact: true });
   assert.equal(await page.locator("html").getAttribute("lang"), "id");
   assert.equal(await page.getByRole("dialog").count(), 0);
-  await nav("Perasaan").click();
+  await nav("Cerita").click();
+  await page.locator(".feelings-picker summary").click();
   assert.equal(await page.locator(".mood-card").count(), 26);
   for (const name of ["Marah", "Sedih", "Muak"])
     await page.getByRole("button", { name, exact: true }).click();
@@ -58,13 +61,10 @@ try {
     .click();
   await page.getByRole("button", { name: "Lelah", exact: true }).click();
   await page
-    .getByRole("button", { name: "Kalau ingin cerita", exact: true })
-    .click();
-  await page
     .getByLabel("Aku dengar.")
     .fill("Pekerjaan di kantor melelahkan hari ini.");
   await nav("Bermain").click();
-  await nav("Perasaan").click();
+  await nav("Cerita").click();
   assert.equal(
     await page.getByLabel("Aku dengar.").inputValue(),
     "Pekerjaan di kantor melelahkan hari ini.",
@@ -85,7 +85,7 @@ try {
   console.log(
     "✓ Draf tulisan tidak hilang saat pindah halaman; respons lokal sesuai konteks dan tidak sama",
   );
-  await nav("Jejak").click();
+  await nav("Catatan").click();
   assert.equal(await page.locator(".journal-entry").count(), 2);
   await page.getByRole("button", { name: "Dari Couv", exact: true }).click();
   await page
@@ -109,8 +109,8 @@ try {
     .click();
   assert.match((await download).suggestedFilename(), /couv-keepsakes/);
   await page.reload();
-  await page.locator(".couv-name").waitFor();
-  assert.match(await page.locator(".couv-name").innerText(), /Nimbus/);
+  await page.locator(".home-heading").waitFor();
+  assert.match(await page.locator(".home-heading").innerText(), /Nimbus/);
   save = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("couv-save")),
   );
@@ -123,9 +123,12 @@ try {
     { width: 390, height: 844 },
     { width: 360, height: 640 },
     { width: 768, height: 1024 },
+    { width: 320, height: 568 },
+    { width: 844, height: 390 },
   ]) {
     await page.setViewportSize(viewport);
-    await nav("Perasaan").click();
+    await nav("Cerita").click();
+    await page.locator(".feelings-picker summary").click();
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > innerWidth,
@@ -142,12 +145,53 @@ try {
       await page.getByRole("button", { name: "Sedih", exact: true }).click();
     assert.equal(await page.locator(".app").getAttribute("data-tears"), "true");
     await nav("Bermain").click();
-    assert.equal(await page.locator(".game-card").count(), 8);
+    assert.equal(await page.locator(".game-card").count(), 3);
     assert.equal(await page.getByRole("dialog").count(), 0);
     if (viewport.width === 390)
       await page.screenshot({ path: ".screenshots/mobile-games.png" });
     await nav("Bersama").click();
   }
+  await page.setViewportSize({ width: 320, height: 568 });
+  const petBox = await page.locator(".pet-handle").boundingBox(),
+    session = await context.newCDPSession(page);
+  const tx = petBox.x + petBox.width / 2,
+    ty = petBox.y + petBox.height / 2;
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: tx, y: ty }],
+  });
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: tx + 35, y: ty + 12 }],
+  });
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  assert.ok(
+    Number(await page.locator(".pet-positioner").getAttribute("data-x")) > 1,
+  );
+  await page.getByRole("button", { name: "Ke tengah", exact: true }).tap();
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".pet-positioner")?.getAttribute("data-x") ===
+      "0.00",
+  );
+  assert.equal(
+    await page.locator(".pet-positioner").getAttribute("data-x"),
+    "0.00",
+  );
+  for (const selector of [
+    ".bottom-nav",
+    ".interaction-dock",
+    ".home-story-actions",
+  ]) {
+    const b = await page.locator(selector).boundingBox();
+    assert.ok(
+      b.x >= 0 && b.y >= 0 && b.x + b.width <= 321 && b.y + b.height <= 569,
+    );
+  }
+  await session.detach();
   assert.deepEqual(errors, []);
   console.log(
     "✓ Layar ponsel/tablet tidak meluber, navigasi terlihat, dan tidak ada error runtime",

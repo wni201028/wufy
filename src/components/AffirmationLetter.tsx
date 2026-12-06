@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { Heart, NotebookPen, Sparkles } from 'lucide-react';
-import { moodLabel, type Letter, type Entry } from '../game/logic';
-import { MoodCalendar } from './EmotionSystem';
+import { useState } from "react";
+import { Heart, NotebookPen, Sparkles } from "lucide-react";
+import { moodLabel, type Letter, type Entry } from "../game/logic";
+import { MoodCalendar } from "./EmotionSystem";
 export function Origami({
   style = "Butterfly",
   className = "",
@@ -67,8 +67,96 @@ export function Origami({
     </svg>
   );
 }
-export function Notes({letters,entries,onFavorite}:{letters:Letter[];entries:Entry[];onFavorite:(id:string)=>void}){
- const [tab,setTab]=useState('journal'),[favorites,setFavorites]=useState(false);
- const filtered=letters.filter(l=>!favorites||l.favorite).slice().reverse();
- return <section className="notes-content"><div className="section-heading"><span className="eyebrow">TIDAK ADA HARI YANG DINILAI</span><h1>Jejak kecil.</h1></div><div className="segmented"><button className={tab==='journal'?'active':''} onClick={()=>setTab('journal')}><NotebookPen size={15}/>Catatan</button><button className={tab==='couv'?'active':''} onClick={()=>setTab('couv')}><Sparkles size={15}/>Dari Couv</button></div>{tab==='journal'?<MoodCalendar entries={entries}/>:<><button className={`text-button favorite-filter ${favorites?'active':''}`} aria-pressed={favorites} onClick={()=>setFavorites(!favorites)}><Heart size={14} fill={favorites?'currentColor':'none'}/>Disimpan dekat</button>{filtered.length?filtered.map(l=><article className="saved-response" key={l.id}><div><span>{new Date(l.date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})} · {(l.feelings||[l.mood]).map(moodLabel).join(', ')}</span><button className="icon-button" aria-label={l.favorite?'Lepas favorit':'Simpan favorit'} onClick={()=>onFavorite(l.id)}><Heart size={16} fill={l.favorite?'currentColor':'none'}/></button></div><p>{l.message}</p></article>):<div className="empty-state"><Origami style="Star"/><p>{favorites?'Belum ada yang ditandai.':'Belum ada catatan dari Couv. Tidak perlu buru-buru.'}</p></div>}</>}</section>
+export function Notes({
+  letters,
+  entries,
+  onFavorite,
+}: {
+  letters: Letter[];
+  entries: Entry[];
+  onFavorite: (id: string) => void;
+}) {
+  const [tab, setTab] = useState("journal"),
+    [favorites, setFavorites] = useState(false);
+  const filtered = letters
+    .filter((l) => !favorites || l.favorite)
+    .slice()
+    .reverse();
+  return (
+    <section className="notes-content">
+      <div className="section-heading">
+        <span className="eyebrow">TIDAK ADA HARI YANG DINILAI</span>
+        <h1>Catatanmu.</h1>
+        <p>
+          Pilih tanggal untuk membaca. Di Dari Couv, sentuh hati untuk menyimpan
+          favorit.
+        </p>
+      </div>
+      <div className="segmented">
+        <button
+          className={tab === "journal" ? "active" : ""}
+          onClick={() => setTab("journal")}
+        >
+          <NotebookPen size={15} />
+          Catatan
+        </button>
+        <button
+          className={tab === "couv" ? "active" : ""}
+          onClick={() => setTab("couv")}
+        >
+          <Sparkles size={15} />
+          Dari Couv
+        </button>
+      </div>
+      {tab === "journal" ? (
+        <MoodCalendar entries={entries} />
+      ) : (
+        <>
+          <button
+            className={`text-button favorite-filter ${favorites ? "active" : ""}`}
+            aria-pressed={favorites}
+            onClick={() => setFavorites(!favorites)}
+          >
+            <Heart size={14} fill={favorites ? "currentColor" : "none"} />
+            Disimpan dekat
+          </button>
+          {filtered.length ? (
+            filtered.map((l) => (
+              <article className="saved-response" key={l.id}>
+                <div>
+                  <span>
+                    {new Date(l.date).toLocaleDateString("id-ID", {
+                      day: "numeric",
+                      month: "short",
+                    })}{" "}
+                    · {(l.feelings || [l.mood]).map(moodLabel).join(", ")}
+                  </span>
+                  <button
+                    className="icon-button"
+                    aria-label={l.favorite ? "Lepas favorit" : "Simpan favorit"}
+                    onClick={() => onFavorite(l.id)}
+                  >
+                    <Heart
+                      size={16}
+                      fill={l.favorite ? "currentColor" : "none"}
+                    />
+                  </button>
+                </div>
+                <p>{l.message}</p>
+              </article>
+            ))
+          ) : (
+            <div className="empty-state">
+              <Origami style="Star" />
+              <p>
+                {favorites
+                  ? "Belum ada yang ditandai."
+                  : "Belum ada catatan dari Couv. Tidak perlu buru-buru."}
+              </p>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
 }

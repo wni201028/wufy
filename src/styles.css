@@ -46,7 +46,9 @@ button:not(:disabled) {
     border-color 0.2s,
     transform 0.2s;
 }
-button:not(:disabled):not(.light-bubble):active {
+button:where(
+    :not(:disabled):not(.light-bubble):not(.pet-handle):not(.pet-reset)
+  ):active {
   transform: translateY(1px);
 }
 button:disabled {
@@ -99,7 +101,7 @@ button svg {
 .app {
   width: 100%;
   height: 100dvh;
-  min-height: 480px;
+  min-height: 0;
   position: relative;
   isolation: isolate;
   background: radial-gradient(
@@ -2279,7 +2281,7 @@ input::placeholder {
 }
 @media (max-width: 620px) {
   .app {
-    min-height: 480px;
+    min-height: 0;
   }
   .topbar {
     height: 77px;
@@ -3144,4 +3146,510 @@ input::placeholder {
 }
 .reduced-motion .pop-ring {
   opacity: 0;
+}
+
+/* Companion-first room: one large, directly movable pet, no dashboard. */
+.companion-world,
+.world-background {
+  position: absolute;
+  inset: 0;
+}
+.world-background {
+  opacity: 0.72;
+  pointer-events: none;
+}
+.pet-positioner {
+  position: absolute;
+  width: min(94vw, 500px);
+  aspect-ratio: 1.05;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+.pet-render {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 22px 20px #00171a50);
+}
+.pet-render > svg {
+  width: 100%;
+  height: 100%;
+}
+.pet-handle {
+  position: absolute;
+  inset: 25% 13% 20%;
+  border-radius: 45%;
+  touch-action: none;
+  cursor: grab;
+  z-index: 2;
+}
+.pet-handle:not(:disabled):active {
+  transform: none;
+  cursor: grabbing;
+}
+.pet-positioner.dragging .pet-render {
+  filter: drop-shadow(0 25px 25px #6eab8b35);
+}
+.pet-handle:focus-visible {
+  outline: 1px dashed #bad0ad;
+  outline-offset: 8px;
+}
+.pet-reset {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  transform: translateX(-50%);
+  z-index: 4;
+  font-size: 11px;
+}
+.pet-reset:not(:disabled):active {
+  transform: translateX(-50%);
+}
+.pet-treat,
+.pet-rest,
+.pet-spark {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  color: #e1c58b;
+  text-shadow: 0 0 20px #e0c58488;
+}
+.pet-treat {
+  left: 40%;
+  top: 65%;
+  font-size: 34px;
+  animation: appear 0.6s;
+}
+.pet-rest {
+  left: 68%;
+  top: 25%;
+  font-size: 19px;
+  letter-spacing: 5px;
+}
+.pet-spark {
+  right: 22%;
+  top: 32%;
+  font-size: 35px;
+  animation: appear 0.4s;
+}
+.forest-scene:after {
+  z-index: 0;
+}
+.home-heading {
+  top: 12%;
+  left: 50%;
+  width: 95%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.home-heading h1 {
+  font-size: 36px;
+  margin: 0 0 7px;
+  line-height: 1.15;
+}
+.home-heading p {
+  font-size: 11px;
+  letter-spacing: 0.2px;
+}
+.companion-caption {
+  top: 62%;
+  bottom: auto;
+  max-width: 510px;
+  width: 88vw;
+}
+.companion-caption .couv-name {
+  display: none;
+}
+.companion-caption > p {
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 0;
+}
+.interaction-dock {
+  bottom: 22%;
+}
+.interaction-dock > button {
+  font-size: 12px;
+  padding: 15px 22px;
+}
+.home-story-actions {
+  position: absolute;
+  bottom: 12.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  white-space: nowrap;
+}
+.home-story-actions > .primary {
+  font-size: 12px;
+  padding: 13px 23px;
+}
+.home-story-actions > .text-button {
+  font-size: 11px;
+}
+.bottom-nav {
+  bottom: 20px;
+}
+.bottom-nav > button {
+  min-width: 70px;
+}
+.page-feelings .pet-positioner {
+  width: min(40vw, 380px);
+}
+.page-feelings .pet-reset {
+  top: 66%;
+}
+.page-content.with-companion {
+  grid-template-columns: minmax(340px, 440px) 1fr;
+}
+.page-feelings .forest-scene {
+  left: 430px;
+}
+.feelings-picker {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-bottom: 22px;
+  padding: 14px;
+  background: #102c3380;
+}
+.feelings-picker summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: #c7d7c9;
+  line-height: 1.7;
+}
+.feelings-picker .mood-grid {
+  margin-top: 15px;
+}
+.feelings-picker .mood-card {
+  min-height: 46px;
+}
+.feature-hint {
+  font-size: 11px;
+  line-height: 1.7;
+  color: #95afa9;
+  margin: 10px 0 15px;
+}
+.story-editor {
+  margin-top: 0;
+}
+.story-editor textarea {
+  min-height: 110px;
+}
+.games-grid {
+  max-width: 900px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: auto;
+}
+.game-card {
+  min-height: 230px;
+}
+.games-content .game-heading .eyebrow,
+.game-no-pressure {
+  display: none;
+}
+.soundscape-label {
+  display: block;
+  margin: 22px 0 10px;
+  font-size: 12px;
+  color: #c9dacf;
+}
+#soundscape {
+  width: 100%;
+  border: 1px solid #668e8044;
+  background: #112e36;
+  color: #d6e3d6;
+  padding: 12px 15px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+}
+.settings-details {
+  border-top: 1px solid var(--line);
+  margin-top: 22px;
+  padding-top: 18px;
+}
+.settings-details summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  color: #c5d4c1;
+  font-size: 13px;
+  list-style: revert;
+}
+.simple-help {
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: #a7bfb1;
+}
+.simple-help li {
+  margin: 12px 0;
+}
+.sanctuary-label {
+  display: none;
+}
+@media (max-width: 900px) {
+  .page-content.with-companion {
+    grid-template-columns: 340px 1fr;
+  }
+  .page-feelings .forest-scene {
+    left: 340px;
+  }
+  .page-feelings .pet-positioner {
+    width: 310px;
+  }
+  .home-heading {
+    top: 13%;
+  }
+  .games-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .home-heading {
+    top: 13%;
+    left: 50%;
+  }
+  .home-heading h1 {
+    font-size: 29px;
+    margin: 0 0 8px;
+  }
+  .home-heading p {
+    font-size: 10px;
+  }
+  .companion-caption {
+    top: 61%;
+    max-width: 89vw;
+  }
+  .companion-caption > p {
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .interaction-dock {
+    bottom: 24%;
+    width: auto;
+  }
+  .interaction-dock > button {
+    font-size: 11px;
+    padding: 13px 16px;
+  }
+  .interaction-dock > button svg {
+    width: 18px;
+    height: 18px;
+  }
+  .home-story-actions {
+    bottom: 15.5%;
+    gap: 16px;
+  }
+  .home-story-actions > .primary {
+    padding: 12px 17px;
+    font-size: 11px;
+  }
+  .home-story-actions > .text-button {
+    font-size: 10px;
+  }
+  .bottom-nav {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .page-feelings .forest-scene {
+    left: 0;
+    height: 31dvh;
+    min-height: 180px;
+  }
+  .page-feelings .pet-positioner {
+    width: min(57vw, 240px);
+    --pet-top: 56%;
+  }
+  .page-feelings .pet-reset {
+    top: auto;
+    bottom: 5px;
+    font-size: 9px;
+  }
+  .page-content.with-companion {
+    display: block;
+    top: max(31dvh, 190px);
+    bottom: 100px;
+    overflow: auto;
+  }
+  .page-content.with-companion .page-inner {
+    padding-bottom: 24px;
+    overflow: visible;
+    border: 0;
+  }
+  .feelings-world-note {
+    display: none;
+  }
+  .feelings-picker {
+    padding: 12px;
+    margin-bottom: 20px;
+  }
+  .feelings-picker summary {
+    font-size: 11px;
+  }
+  .feature-hint {
+    font-size: 10px;
+  }
+  .games-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .game-card {
+    display: grid;
+    grid-template-columns: 85px 1fr;
+    padding: 16px;
+    min-height: 120px;
+    column-gap: 17px;
+  }
+  .game-art {
+    grid-row: 1/4;
+    height: 85px;
+    margin: 0;
+  }
+  .game-art > svg:first-child {
+    height: 35px;
+    width: 35px;
+  }
+  .game-tag {
+    grid-column: 2;
+    margin: 0;
+    font-size: 7px;
+    align-self: end;
+  }
+  .game-card > strong {
+    grid-column: 2;
+    font-size: 19px;
+    margin: 4px 0;
+  }
+  .game-card > small {
+    grid-column: 2;
+    font-size: 10px;
+  }
+  .game-card-arrow {
+    display: none;
+  }
+  .settings-details summary {
+    font-size: 12px;
+  }
+  .simple-help {
+    font-size: 11px;
+  }
+}
+@media (max-height: 720px) and (max-width: 620px) {
+  .home-heading {
+    top: 13%;
+  }
+  .home-heading h1 {
+    font-size: 25px;
+  }
+  .home-heading p {
+    font-size: 9px;
+  }
+  .pet-positioner {
+    width: min(85vw, 345px);
+  }
+  .companion-caption {
+    top: 60%;
+  }
+  .companion-caption > p {
+    font-size: 11px;
+    line-height: 1.55;
+  }
+  .interaction-dock {
+    bottom: 24%;
+  }
+  .interaction-dock > button {
+    font-size: 10px;
+    padding: 11px 14px;
+  }
+  .home-story-actions {
+    bottom: 15.5%;
+  }
+  .home-story-actions > .primary {
+    padding: 10px 15px;
+  }
+  .bottom-nav {
+    bottom: 8px;
+  }
+}
+@media (max-height: 550px) and (min-width: 621px) {
+  .pet-positioner {
+    width: min(42vh, 270px);
+  }
+  .home-heading {
+    top: 19%;
+    left: 17%;
+    width: 29%;
+  }
+  .home-heading h1 {
+    font-size: 25px;
+  }
+  .companion-caption {
+    top: 60%;
+    max-width: 360px;
+  }
+  .interaction-dock {
+    bottom: 20%;
+  }
+  .interaction-dock > button {
+    padding: 9px 16px;
+  }
+  .home-story-actions {
+    left: 82%;
+    bottom: 40%;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bottom-nav {
+    bottom: 6px;
+    padding: 5px;
+  }
+  .bottom-nav > button {
+    height: 38px;
+  }
+  .page-content {
+    top: 75px;
+    bottom: 70px;
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.companion-caption > p {
+  max-height: 10dvh;
+  overflow: auto;
+  pointer-events: auto;
+  padding: 3px 6px;
+  scrollbar-width: thin;
+}
+@media (max-width: 620px) {
+  .interaction-dock {
+    bottom: 23%;
+  }
+  .companion-caption {
+    top: 60%;
+  }
+}
+.home-heading h1 {
+  overflow-wrap: anywhere;
+  max-width: 95%;
+  margin-left: auto;
+  margin-right: auto;
+}
+button {
+  touch-action: manipulation;
+}
+.pet-handle {
+  touch-action: none;
 }

@@ -6,7 +6,7 @@ COUV dibungkus sebagai aplikasi Android menggunakan **Capacitor 8**. Seluruh has
 
 - Nama: **COUV**
 - Application ID: `com.couv.sanctuary`
-- Versi: `1.1.0` / version code `2`
+- Versi: `1.2.0` / version code `3`
 - Minimum Android: **7.0 / API 24**
 - Compile/target SDK: **36**
 - Android System WebView / Chrome: **111 atau lebih baru**

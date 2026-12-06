@@ -182,3 +182,26 @@ test("save baru tidak memodifikasi nilai default", () => {
   a.feelings.push("Sad");
   assert.deepEqual(initialSave.feelings, []);
 });
+test("40 afirmasi unik dengan RNG tetap dan tidak mengulang seluruh kalimat berurutan", () => {
+  const recent: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    const r = composeResponse(["Tired"], "", recent, () => 0);
+    assert.ok(!recent.includes(r));
+    if (recent.length) {
+      const prev = recent.at(-1)!.split(/(?<=[.!?])\s+/);
+      assert.ok(!r.split(/(?<=[.!?])\s+/).some((line) => prev.includes(line)));
+    }
+    recent.push(r);
+  }
+});
+test("tanpa memilih perasaan, respons tidak menganggap user sudah tenang", () =>
+  assert.doesNotMatch(
+    composeResponse([], "", [], () => 0),
+    /momen yang tenang|terasa baik|sedang senang/,
+  ));
+test("respons campuran dengan cerita tidak lebih dari tiga kalimat", () =>
+  assert.ok(
+    composeResponse(["Sad", "Angry"], "pekerjaan kantor", [], () => 0).split(
+      /(?<=[.!?])\s+/,
+    ).length <= 3,
+  ));
