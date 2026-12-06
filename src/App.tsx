@@ -43,6 +43,7 @@ import {
   type Page,
   type Mood,
 } from "./game/logic";
+import { useAndroidBack } from "./components/useAndroidBack";
 import { useDialogFocus } from "./components/useDialogFocus";
 import { useAudio } from "./components/AudioManager";
 import { EmotionSystem } from "./components/EmotionSystem";
@@ -86,6 +87,21 @@ export default function App() {
     undefined,
   );
   const audio = useAudio(save.preferences);
+  useAndroidBack(() => {
+    if (activeLetter) {
+      setActiveLetter(null);
+      return true;
+    }
+    if (snacks) {
+      setSnacks(false);
+      return true;
+    }
+    if (page !== "Home") {
+      setPage("Home");
+      return true;
+    }
+    return false;
+  });
   useEffect(() => {
     try {
       localStorage.setItem("couv-save", JSON.stringify(save));
@@ -599,6 +615,12 @@ export default function App() {
                 onName={(name) => setSave((s) => ({ ...s, name }))}
                 onPrefs={prefs}
                 onDelete={async () => {
+                  const { Capacitor } = await import("@capacitor/core");
+                  if (Capacitor.isNativePlatform()) {
+                    const { clearNativeExports } =
+                      await import("./game/nativeExport");
+                    await clearNativeExports();
+                  }
                   await deleteVoices();
                   localStorage.removeItem("couv-save");
                   setSave(structuredClone(initialSave));

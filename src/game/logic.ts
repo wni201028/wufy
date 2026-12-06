@@ -268,7 +268,16 @@ export function loadSave(): Save {
     return normalizeSave(null);
   }
 }
-export function downloadSave(save: Save) {
+export async function downloadSave(save: Save) {
+  const { Capacitor } = await import("@capacitor/core");
+  if (Capacitor.isNativePlatform()) {
+    const { shareNativeSave } = await import("./nativeExport");
+    await shareNativeSave(
+      JSON.stringify(save, null, 2),
+      `couv-keepsakes-${localDate()}.json`,
+    );
+    return;
+  }
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(save, null, 2)], { type: "application/json" }),
   );

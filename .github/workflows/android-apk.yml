@@ -1,0 +1,84 @@
+name: Build COUV Android APK
+
+on:
+  push:
+    branches: [arena/55875361-wufy]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "android/**"
+      - "scripts/android-*.mjs"
+      - "capacitor.config.ts"
+      - "package*.json"
+      - "index.html"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Build installable debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout current branch
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+      - name: Reuse debug-only test signing key when available
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: couv-android-debug-signing-v1
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Test game logic
+        run: npm test
+      - name: Build, sync, compile, and lint Android
+        run: |
+          chmod +x android/gradlew
+          npm run android:apk
+      - name: Verify APK signature and package
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose artifacts/COUV-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging artifacts/COUV-debug.apk
+          cat artifacts/COUV-debug.apk.sha256 >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload installable APK and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: COUV-Android-debug
+          path: |
+            artifacts/COUV-debug.apk
+            artifacts/COUV-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload Android lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: android/app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+          retention-days: 7

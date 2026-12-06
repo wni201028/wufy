@@ -7,3 +7,10 @@ dist/
 playwright-report/
 test-results/
 .screenshots/
+
+# Native build outputs, export files, and signing material
+artifacts/
+*.apk
+*.aab
+*.jks
+*.keystore

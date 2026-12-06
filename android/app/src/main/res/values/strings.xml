@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">COUV</string>
+    <string name="title_activity_main">COUV</string>
+    <string name="package_name">com.couv.sanctuary</string>
+    <string name="custom_url_scheme">com.couv.sanctuary</string>
+</resources>

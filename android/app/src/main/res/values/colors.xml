@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#9A83AC</color>
+    <color name="colorPrimaryDark">#F8F6F2</color>
+    <color name="colorAccent">#9A83AC</color>
+    <color name="couv_background">#F8F6F2</color>
+</resources>

@@ -13,6 +13,10 @@ npm run dev
 
 Open the Vite server on port **5173**. It binds to `0.0.0.0` and accepts the Arena preview host. For production, run `npm run build` and serve `dist/` over HTTPS. HTTPS (or localhost) is required for microphone access and `crypto.randomUUID()`.
 
+## Android APK
+
+An Android Capacitor project, original launcher/splash assets, native Back handling, optional microphone permissions, and native JSON export are included. Run `npm run android:apk` with JDK 21 + Android SDK 36, or use the **Build COUV Android APK** GitHub Actions workflow. See [ANDROID.md](ANDROID.md) for installation, privacy, debug signing, and build details.
+
 ## What you can do
 
 - Meet an original, animated 3D cloud in a pastel forest diorama with a pond, flowing waterfall, mushrooms, flowers, drifting sparkles, and emotion-responsive rain/twilight.

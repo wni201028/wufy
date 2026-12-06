@@ -152,13 +152,30 @@ export function Profile({
         remove them.
       </p>
       <div className="profile-actions">
-        <button className="secondary" onClick={() => downloadSave(save)}>
+        <button
+          className="secondary"
+          onClick={async () => {
+            setError("");
+            try {
+              await downloadSave(save);
+            } catch {
+              setError(
+                "Your keepsakes couldn’t be exported. Please try again.",
+              );
+            }
+          }}
+        >
           <Download size={15} /> Export my keepsakes
         </button>
         <button className="text-button" onClick={() => setInfo(!info)}>
           <Info size={15} /> About accounts & privacy
         </button>
       </div>
+      {error && !confirm && (
+        <p className="inline-error" role="alert">
+          {error}
+        </p>
+      )}
       {info && (
         <div className="gentle-card">
           <ShieldCheck size={23} />
