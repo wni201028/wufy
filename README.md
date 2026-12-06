@@ -1,120 +1,90 @@
-# COUV
+# COUV — Ruang untuk jeda
 
-**A little cloud, a safe little world.**
+Teman awan dalam hutan malam magis, dibuat dengan React 19, TypeScript, Vite, Three.js, dan React Three Fiber. Bisa dimainkan tanpa akun, API key, backend, atau unduhan aset eksternal.
 
-A playable, local-first cozy companion built with React 19, TypeScript, Vite, Three.js, and React Three Fiber. No account, API key, external art download, or backend is needed to play.
-
-## Run
+## Menjalankan
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the Vite server on port **5173**. It binds to `0.0.0.0` and accepts the Arena preview host. For production, run `npm run build` and serve `dist/` over HTTPS. HTTPS (or localhost) is required for microphone access and `crypto.randomUUID()`.
+Server port **5173** terikat ke `0.0.0.0` dan mendukung host preview Arena. Untuk produksi, jalankan `npm run build` lalu sajikan `dist/` melalui HTTPS. Mikrofon dan `crypto.randomUUID()` membutuhkan secure context.
 
-## Android APK
+## Versi 1.1.0
 
-An Android Capacitor project, original launcher/splash assets, native Back handling, optional microphone permissions, and native JSON export are included. Run `npm run android:apk` with JDK 21 + Android SDK 36, or use the **Build COUV Android APK** GitHub Actions workflow. See [ANDROID.md](ANDROID.md) for installation, privacy, debug signing, and build details.
+- Antarmuka Bahasa Indonesia, layar penuh bernuansa teal gelap/emas; companion menjadi pusat, bukan dashboard. Navigasi Bersama, Perasaan, Bermain, dan Jejak. Tidak ada dialog/modal otomatis.
+- Usap Couv (atau tekan **P**), beri camilan, atau istirahat. Respons interaksi bervariasi.
+- **26 perasaan**, bisa dipilih sekaligus atau tidak sama sekali. Efek tidak saling menggantikan: marah memunculkan petir di atas kepala, sedih meneteskan hujan dari mata, muak menggelapkan awan. Ada reaksi untuk lelah, cemas, senang, kesepian, dan lainnya.
+- Cerita teks dan rekaman suara maksimal dua menit sepenuhnya opsional. Memilih perasaan saja cukup. Draf tulisan tetap ada saat berpindah halaman dalam sesi.
+- Respons lokal dari pustaka kalimat berbahasa Indonesia, mengikuti pilihan perasaan dan tema cerita (pekerjaan, belajar, hubungan, kelelahan), menghindari 40 respons terakhir. Bukan layanan AI daring atau diagnosis; tidak ada transkripsi suara.
+- Jejak berisi kalender multi-perasaan, cerita, pemutaran rekaman, dan respons favorit. Respons ditampilkan langsung di halaman, bukan pop-up.
+- Delapan permainan tanpa leaderboard, hukuman, atau batas waktu kompetitif:
+  - **Penjaga Bintang**: gerakkan Couv/sentuh bintang, kumpulkan rasi; tombol langsung tersedia dengan pengurangan gerakan.
+  - **Potongan Langit**: sliding puzzle bergambar, pengacakan legal, pola referensi, petunjuk solver IDA*.
+  - **Kebun Malam**: tiga jenis benih, tanam dan siram; bunga mekar menetap di hutan.
+  - **Rasi Kenangan**: kartu acak dengan pilihan 4, 6, atau 8 pasang.
+  - **Riak Cahaya**: rantai cahaya sewarna yang berdekatan.
+  - **Nada Hujan**: lima nada, rekam pola hingga 32 nada dan putar ulang.
+  - **Jejak Kunang-kunang**: labirin prosedural dua ukuran, panah/usap/sentuh.
+  - **Napas Bersama**: tiga siklus opsional, tarik empat detik/hembuskan enam detik; boleh berhenti kapan saja.
+- Penyelesaian memberi 15 embun sekali per ronde. Tidak ada pembelian uang asli; aksesori bebas dipilih.
+- Pengaturan nama, musik/ambien/efek terpisah, bisu, kualitas, gerakan minimal, fallback ilustrasi 2D, ekspor JSON, dan hapus lokal dengan konfirmasi inline.
 
-## What you can do
+## Android
 
-- Meet an original, animated 3D cloud in a pastel forest diorama with a pond, flowing waterfall, mushrooms, flowers, drifting sparkles, and emotion-responsive rain/twilight.
-- Pet Couv directly or with **P**, offer three little snacks, rest, or share a cloud hug.
-- Choose from twelve feelings. Add an optional journal entry or optional voice recording, or share only a feeling.
-- Receive a locally composed, feeling- and story-theme-aware letter. Open it, favorite it, and fold it into one of five SVG paper keepsakes.
-- Revisit letters and dated journal entries in a monthly mood calendar. Summaries count check-ins, never score feelings.
-- Play **Star Catcher, Cloud Puzzle, Flower Garden, Memory Garden, Bubble Pop, Rain Melody, Little Maze, and Breathing Clouds**. Activities award 15 Dewdrops on completion, once per round, without failure states or competitive timers.
-- Collect a daily 20-Dewdrop gift, without streaks or penalties.
-- Plant and water persistent flowers; preview and equip accessories and a twilight theme using earned Dewdrops.
-- Rename Couv, independently adjust music/ambience/effects, choose reduced motion or lower rendering quality, switch to an illustrated 2D sanctuary, export keepsakes, or delete local data.
+Capacitor 8, `com.couv.sanctuary`, versi **1.1.0 / kode 2**, minimum Android 7/API 24, target API 36. Ikon dan splash mengikuti palet malam. Aset/font/audio disertakan dalam APK. Penanganan tombol Back, layar penuh native, ekspor melalui share sheet, dan penghapusan cache ekspor disediakan.
 
-## Architecture
+```sh
+npm run android:apk
+```
+
+Membutuhkan Node 22+, JDK 21 dan Android SDK 36. Alternatif: workflow **Build COUV Android APK** di GitHub Actions. Lihat [ANDROID.md](ANDROID.md) untuk cara instalasi, checksum, dan batasan debug signing. Build otomatis tidak menggantikan pengujian HP fisik.
+
+## Struktur
 
 ```text
-src/
-  App.tsx                          Screen composition and state transitions
-  game/
-    logic.ts                       Typed save schema, validation, moods, letters
-    voice.ts                       Local IndexedDB audio storage
-    logic.test.ts                  Pure game/persistence unit tests
-  components/
-    ForestWorld.tsx                 Lazy-loaded 3D world, character, weather, 2D fallback
-    EmotionSystem.tsx               Check-in, optional recording, mood calendar
-    AffirmationLetter.tsx          Letter journey and origami collection
-    MiniGames.tsx                  Eight independent little activities
-    Garden.tsx                     Persistent planting and cosmetic shop/preview
-    Profile.tsx                    Name, audio/accessibility, privacy, export/delete
-    AudioManager.ts                Gesture-gated procedural Web Audio
-    useDialogFocus.ts              Focus management, Escape, modal keyboard trap
-  styles.css                       Responsive cozy UI and motion preferences
+src/App.tsx                         Halaman dan state utama
+src/game/emotions.ts                26 perasaan, komposisi efek, respons lokal
+src/game/logic.ts                   Save tervalidasi dan migrasi save lama
+src/game/activities.ts              Labirin, puzzle, solver, pengacakan
+src/game/voice.ts                   Audio IndexedDB lokal
+src/game/nativeExport.ts            Ekspor/cache Android
+src/components/ForestWorld.tsx      Dunia 3D lazy-loaded dan fallback 2D
+src/components/EmotionSystem.tsx    Multi-pilihan, cerita, rekaman, kalender
+src/components/AffirmationLetter.tsx Jejak dan respons favorit
+src/components/MiniGames.tsx        Delapan permainan
+src/components/Profile.tsx          Pengaturan dan privasi
+src/components/AudioManager.ts      Web Audio sintetis, dimulai lewat gestur
+src/styles.css                      Tata letak responsif dan gerakan minimal
 ```
 
-All meshes, paper illustrations, and synthesized audio are made in code. Fonts are bundled locally through Fontsource (DM Sans and DM Serif Display, SIL Open Font License). Icons are Lucide (ISC). There are no runtime CDN, analytics, or AI-service calls.
+Model, ilustrasi, dan suara dibuat lewat kode. Font DM Sans/DM Serif Display dibundel lewat Fontsource (SIL OFL), ikon Lucide (ISC). Tidak ada CDN runtime, analitik, atau panggilan layanan AI. DPR dibatasi, mode ringan mengurangi biaya render, gerakan minimal menghentikan animasi dunia, dan error boundary menyediakan fallback tanpa WebGL. Frame rate tetap bergantung pada perangkat.
 
-The 3D bundle loads separately. DPR is capped, low-quality mode reduces shadow resolution and rendering cost, and reduced motion disables world animation. The canvas has an error boundary with an illustrated fallback. UI interactions continue to work without WebGL.
+## Penyimpanan dan privasi
 
-## Save model
+- Save `couv-save` versi 1 berisi nama, array perasaan, embun, entri, respons, bunga, aksesori, dan preferensi. Save lama dengan satu mood dimigrasikan menjadi array; cerita/respons lama tetap disimpan apa adanya.
+- Rekaman disimpan di IndexedDB `couv-voice`, object store `notes`. Cerita dan audio tidak dikirim ke pihak ketiga.
+- Data lokal **tidak dienkripsi**. Orang yang punya akses ke profil browser/perangkat dapat mengaksesnya. Hapus data browser, kehilangan perangkat, atau mode privat dapat menghilangkan data.
+- Ekspor JSON berisi teks dan progres, **tidak termasuk audio**. Belum ada UI impor/restore.
+- Mikrofon memerlukan dukungan browser dan izin. Jika ditolak, teks dan check-in tanpa cerita tetap tersedia. Browser/Android tetap dapat menampilkan dialog izin atau share sheet milik sistem operasi; aplikasi sendiri tidak menampilkan modal.
+- Data invalid disaring saat memuat. Kegagalan simpan ditandai di antarmuka. Hapus data membersihkan save, audio lokal, dan cache ekspor native.
+- Akun, cloud sync, langganan, checkout, dan diagnosis tidak diimplementasikan. Integrasi mendatang harus meminta persetujuan upload, melindungi data per pengguna di server, serta memverifikasi pembayaran lewat server/webhook tanpa secret frontend. Dukungan emosional tidak boleh dikunci pembayaran.
 
-A versioned `couv-save` object in `localStorage` holds:
-
-- Name, active feeling, Dewdrops, and the local-calendar date of the last gift.
-- Dated `Entry` records: ID, feeling, optional note, and optional local audio ID.
-- `Letter` records: ID, date, feeling, message, favorite/folded flags, paper style.
-- Planted flowers, owned cosmetics, equipped accessory/theme.
-- Audio, motion, 2D, and rendering preferences.
-
-Audio blobs are stored separately in the `couv-voice` IndexedDB database, `notes` object store. Input lengths, save records, balances, cosmetic IDs, dates, and preference ranges are validated when loading. Invalid/unknown save versions start fresh rather than breaking the world. Save failures appear in the header and profile.
-
-### Privacy and limitations
-
-- Stories and recordings never leave the device. Letters are composed from authored mood passages and broad, local story themes (work, learning, relationships, exhaustion). This is **not a remote AI or medical service**, and recordings are **not transcribed**.
-- Local saves are **not encrypted**. Someone with access to the same browser profile can potentially read them. Clearing browser data, changing browsers, private browsing, or device loss can remove access to them.
-- Export includes journal text, letters, preferences, and game state, **not voice blobs**. There is currently no import/restore UI.
-- Voice recording requires browser support, microphone permission, and a secure context. It is capped at two minutes. Text and feeling-only sharing always remain available.
-- The 2D fallback is intentionally simpler than the 3D world.
-- Real-device frame rates, iOS microphone behavior, and production deployment security still need device/deployment-specific validation.
-
-## Development phases
-
-### Phase 1 — Playable companion: implemented
-
-Original procedural forest/character, emotional check-in, visual mood responses, contextual local letters, opening/folding/favoriting, paper collection, audio, guest persistence, accessibility controls, responsive layout.
-
-### Phase 2 — Gentle daily world: implemented
-
-Monthly history and optional journals/recordings, eight playable activities, daily gifts, earned Dewdrops, persistent flowers, accessories, and theme previews.
-
-### Phase 3 — Service-backed features: deliberately not enabled
-
-This repository does **not** pretend to provide email authentication, account deletion, cross-device synchronization, subscriptions, payment checkout, or real-money purchases. The in-game shop only spends locally earned Dewdrops. The profile explains the local-only boundary.
-
-A production implementation should add:
-
-1. A configured authentication service (e.g. Supabase Auth), verified emails, recovery flows, and optional explicit guest-to-account migration.
-2. Per-user journal/letter/progress tables with row-level policies enforcing `auth.uid() = user_id`. A private audio bucket with equivalent storage policies; signed URLs only. Never public journal buckets.
-3. Explicit consent before uploading stories or audio, a documented retention policy, conflict-aware sync, export including audio, and a server-side data/account deletion flow.
-4. A server-owned catalog and checkout-session endpoint using a payment provider. Authenticate the caller, allowlist product IDs, determine price on the server, verify webhook signatures, and grant entitlements idempotently only from verified payment events. Keep service-role and payment secrets server-side.
-5. CSP/security headers suited to the deployment, rate limiting, abuse protection, and deployment/device security review.
-
-Emotional support, existing letters, feelings, and journal access must never depend on payment.
-
-## Verification
+## Verifikasi
 
 ```sh
-npm test             # 16 Node unit tests
-npm run build        # strict TypeScript + production Vite build
+npm test             # 26 unit test: emosi, migrasi, respons, labirin, puzzle
+npm run build        # TypeScript strict dan build produksi
+npm run android:sync # Build dan salin aset ke proyek Android
 ```
 
-With the dev server running:
+Dengan dev server aktif:
 
 ```sh
-npm run test:e2e      # headless browser flows
-npm run screenshots  # desktop/mobile screenshots in ignored .screenshots/
+npm run test:e2e      # Browser: multi-perasaan, cerita, favorit, ekspor, persistensi,
+                      # mobile/tablet, delapan game, mikrofon, penghapusan audio
+npm run screenshots  # Screenshot desktop dan ponsel di .screenshots/ (diabaikan Git)
 ```
 
-The browser scripts use Playwright with an npm-packaged headless Chromium; the Linux helper extracts its bundled runtime libraries into the system temporary directory. It does not download browsers from external CDNs. Tests exercise daily gift idempotency, complete check-in/letter/favorite/origami flow, calendar history, flower and cosmetic persistence, completion of all eight activities (including solving generated puzzles), microphone recording and local audio deletion, rename/reload, mobile overflow, and browser runtime errors. Generated artifacts and browser binaries are ignored by Git.
-
-```sh
-npm run format
-```
+Playwright menggunakan Chromium dari npm melalui `scripts/browser.mjs`, tanpa mengunduh browser dari CDN. Biner, hasil build, APK, dan signing material diabaikan Git. Pengujian browser tidak menjamin perilaku seluruh HP/WebView; uji perangkat fisik dan tinjauan keamanan deployment tetap diperlukan.

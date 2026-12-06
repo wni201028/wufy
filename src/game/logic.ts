@@ -1,22 +1,26 @@
-export type Mood =
-  | "Happy"
-  | "Sad"
-  | "Anxious"
-  | "Angry"
-  | "Tired"
-  | "Lonely"
-  | "Confused"
-  | "Grateful"
-  | "Calm"
-  | "Excited"
-  | "Numb"
-  | "Other";
+import {
+  cleanFeelings,
+  composeResponse,
+  dominantMood,
+  validMood,
+} from "./emotions.ts";
+import type { Mood } from "./emotions.ts";
+export {
+  moods,
+  moodLabel,
+  emotionVisual,
+  dominantMood,
+  cleanFeelings,
+  emotionList,
+} from "./emotions.ts";
+export type { Mood } from "./emotions.ts";
 export type Page =
   "Home" | "Feelings" | "Letters" | "Play" | "Garden" | "Profile";
 export interface Entry {
   id: string;
   date: string;
   mood: Mood;
+  feelings: Mood[];
   note: string;
   voiceId?: string;
 }
@@ -24,6 +28,7 @@ export interface Letter {
   id: string;
   date: string;
   mood: Mood;
+  feelings: Mood[];
   message: string;
   favorite: boolean;
   folded: boolean;
@@ -34,6 +39,7 @@ export interface Save {
   name: string;
   dewdrops: number;
   mood: Mood;
+  feelings: Mood[];
   entries: Entry[];
   letters: Letter[];
   flowers: { id: string; color: string; grown: boolean }[];
@@ -51,40 +57,6 @@ export interface Save {
     fallback: boolean;
   };
 }
-export const moods: {
-  name: Mood;
-  icon: string;
-  color: string;
-  weather: string;
-}[] = [
-  { name: "Happy", icon: "☀", color: "#f7e8bb", weather: "A little sunshine" },
-  { name: "Sad", icon: "☂", color: "#dce8f3", weather: "Gentle rain" },
-  { name: "Anxious", icon: "≈", color: "#e8e0f4", weather: "Softly cloudy" },
-  { name: "Angry", icon: "ϟ", color: "#f4dcd6", weather: "Passing clouds" },
-  { name: "Tired", icon: "☾", color: "#e1def1", weather: "Sleepy twilight" },
-  {
-    name: "Lonely",
-    icon: "♡",
-    color: "#f0dfe9",
-    weather: "A warm little glow",
-  },
-  { name: "Confused", icon: "✳", color: "#e4e8da", weather: "Drifting clouds" },
-  {
-    name: "Grateful",
-    icon: "❀",
-    color: "#f4e2d3",
-    weather: "Golden afternoon",
-  },
-  { name: "Calm", icon: "❋", color: "#dce9dc", weather: "Peacefully sunny" },
-  { name: "Excited", icon: "✧", color: "#f3e1a9", weather: "A little magic" },
-  { name: "Numb", icon: "◌", color: "#e6e5e8", weather: "Quiet skies" },
-  {
-    name: "Other",
-    icon: "⋯",
-    color: "#eae2ed",
-    weather: "Room for everything",
-  },
-];
 export function localDate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -93,6 +65,7 @@ export const initialSave: Save = {
   name: "Couv",
   dewdrops: 120,
   mood: "Calm",
+  feelings: [],
   entries: [],
   letters: [],
   flowers: [],
@@ -110,67 +83,36 @@ export const initialSave: Save = {
     fallback: false,
   },
 };
-const messages: Record<Mood, string> = {
-  Happy:
-    "There is something lovely about letting a good moment be enough. You don’t have to hold on to it perfectly. Let a little of today’s sunshine settle in your heart.",
-  Sad: "You don’t have to turn your rain into sunshine for me. There is room for the quiet, heavy things here, too. We can sit together, one small moment at a time.",
-  Anxious:
-    "You don’t have to figure everything out in this moment. Feel the ground beneath you. Take one gentle breath, if that feels good. The next small step can wait until you’re ready.",
-  Angry:
-    "Your feelings don’t make you unkind. Something matters to you, and it’s okay to need a little space. Let’s pause here together. You don’t have to solve it all while the clouds are passing.",
-  Tired:
-    "You don’t have to earn your rest. Even the forest grows quietly, without rushing. Leave a little unfinished today if you need to. You are more than what you get done.",
-  Lonely:
-    "I’m glad you found your way to our little clearing. Feeling lonely doesn’t mean you are unlovable. You deserve warmth and connection, just as you are. There is a place beside me for you.",
-  Confused:
-    "It’s okay not to have a name for every feeling or an answer to every question. You’re allowed to take your time. A path can appear one small step at a time.",
-  Grateful:
-    "The little things you notice matter. A kind word, a warm cup, a moment of light. There’s no need to make this feeling bigger. It’s already beautiful as it is.",
-  Calm: "Nothing needs to happen right now. Let your shoulders soften, if you like. This quiet moment belongs to you. You’re allowed to simply be here.",
-  Excited:
-    "Look at that little spark you’re carrying. You’re allowed to feel hopeful, to be delighted, to look forward to something. I’ll be right here cheering for your small adventures.",
-  Numb: "You don’t need to feel a certain way to belong here. Quiet feelings, distant feelings, no words at all — there is space for all of it. Let’s just be together for a while.",
-  Other:
-    "You don’t have to fit your feelings into a neat little box. Whatever you’re carrying, you can set it down for a moment here. We can take today just as it comes.",
-};
-export function createMessage(mood: Mood, note: string, name: string) {
-  let context = "";
-  const text = note.toLowerCase();
-  if (/\b(work|job|deadline|boss|office)\b/.test(text))
-    context =
-      "Work can take up so much space. Your worth is not measured by a deadline or a difficult day. ";
-  else if (/\b(exam|school|study|studying|university|test)\b/.test(text))
-    context =
-      "Learning and trying can ask a lot of you. One result will never tell your whole story. ";
-  else if (/\b(friend|family|partner|relationship|mom|dad)\b/.test(text))
-    context =
-      "The people in our lives can touch the most tender parts of us. Your need for care and understanding matters, too. ";
-  else if (/\b(sleep|exhausted|overwhelmed|busy)\b/.test(text))
-    context =
-      "It sounds like you’ve been carrying a lot. You’re allowed to make a little room for yourself. ";
-  else if (note.trim())
-    context =
-      "Thank you for trusting this little space with a piece of your day. You don’t have to find perfect words here. ";
-  return `${context}${messages[mood]}\n\nWith a little cloud-sized love,\n${name}`;
+export function createMessage(
+  mood: Mood | Mood[],
+  note: string,
+  _name = "Couv",
+  recent: string[] = [],
+) {
+  return composeResponse(Array.isArray(mood) ? mood : [mood], note, recent);
 }
-export function makeLetter(mood: Mood, note: string, name: string): Letter {
+export function makeLetter(
+  mood: Mood | Mood[],
+  note: string,
+  name: string,
+  recent: string[] = [],
+): Letter {
+  const feelings = Array.isArray(mood) ? cleanFeelings(mood) : [mood];
   return {
     id: crypto.randomUUID(),
     date: new Date().toISOString(),
-    mood,
-    message: createMessage(mood, note, name),
+    mood: dominantMood(feelings),
+    feelings,
+    message: createMessage(feelings, note, name, recent),
     favorite: false,
-    folded: false,
+    folded: true,
     style: ["Cloud", "Flower", "Star", "Butterfly", "Heart"][
-      moods.findIndex((m) => m.name === mood) % 5
+      Math.floor(Math.random() * 5)
     ],
   };
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function validMood(value: unknown): value is Mood {
-  return moods.some((m) => m.name === value);
 }
 function validString(value: unknown, max: number): value is string {
   return typeof value === "string" && value.length <= max;
@@ -195,7 +137,11 @@ export function normalizeSave(raw: unknown): Save {
     base.name = raw.name.trim().slice(0, 24);
   if (typeof raw.dewdrops === "number" && Number.isFinite(raw.dewdrops))
     base.dewdrops = Math.max(0, Math.min(999999, Math.floor(raw.dewdrops)));
-  if (validMood(raw.mood)) base.mood = raw.mood;
+  base.feelings = cleanFeelings(
+    raw.feelings,
+    validMood(raw.mood) ? [raw.mood] : [],
+  );
+  base.mood = dominantMood(base.feelings);
   if (validString(raw.accessory, 30) && accessories.includes(raw.accessory))
     base.accessory = raw.accessory;
   if (validString(raw.theme, 30) && themes.includes(raw.theme))
@@ -224,20 +170,26 @@ export function normalizeSave(raw: unknown): Save {
           validString(e.note, 3000) &&
           (e.voiceId === undefined || validString(e.voiceId, 100)),
       )
-      .map((e) => ({ ...e, date: e.date.slice(0, 10) }));
+      .map((e) => ({
+        ...e,
+        feelings: cleanFeelings(e.feelings, [e.mood]),
+        date: e.date.slice(0, 10),
+      }));
   if (Array.isArray(raw.letters))
-    base.letters = raw.letters.filter(
-      (l): l is Letter =>
-        isRecord(l) &&
-        validString(l.id, 100) &&
-        validDate(l.date) &&
-        validMood(l.mood) &&
-        validString(l.message, 6000) &&
-        typeof l.favorite === "boolean" &&
-        typeof l.folded === "boolean" &&
-        typeof l.style === "string" &&
-        ["Cloud", "Flower", "Star", "Butterfly", "Heart"].includes(l.style),
-    );
+    base.letters = raw.letters
+      .filter(
+        (l): l is Letter =>
+          isRecord(l) &&
+          validString(l.id, 100) &&
+          validDate(l.date) &&
+          validMood(l.mood) &&
+          validString(l.message, 6000) &&
+          typeof l.favorite === "boolean" &&
+          typeof l.folded === "boolean" &&
+          typeof l.style === "string" &&
+          ["Cloud", "Flower", "Star", "Butterfly", "Heart"].includes(l.style),
+      )
+      .map((l) => ({ ...l, feelings: cleanFeelings(l.feelings, [l.mood]) }));
   if (Array.isArray(raw.flowers))
     base.flowers = raw.flowers
       .filter(

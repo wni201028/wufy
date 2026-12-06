@@ -1,12 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  createMessage,
+  composeResponse,
+  emotionList,
+  emotionVisual,
+  cleanFeelings,
+  dominantMood,
+} from "./emotions.ts";
+import {
   initialSave,
   loadSave,
+  normalizeSave,
   localDate,
   makeLetter,
-  moods,
 } from "./logic.ts";
 function storage(value: string | null) {
   Object.defineProperty(globalThis, "localStorage", {
@@ -14,123 +20,165 @@ function storage(value: string | null) {
     value: { getItem: () => value },
   });
 }
-test("all twelve feelings produce caring, distinct letters", () => {
-  const all = moods.map((m) => createMessage(m.name, "", "Nimbus"));
-  assert.equal(new Set(all).size, 12);
-  all.forEach((m) => {
-    assert.ok(m.endsWith("Nimbus"));
-    assert.ok(m.length > 100);
-    assert.ok(!m.includes("diagnosis"));
+test("26 perasaan punya label Indonesia unik", () => {
+  assert.equal(emotionList.length, 26);
+  assert.equal(new Set(emotionList.map((m) => m.label)).size, 26);
+});
+test("muak, marah, dan sedih hadir bersamaan, bukan saling menimpa", () => {
+  const v = emotionVisual(["Disgusted", "Angry", "Sad"]);
+  assert.ok(v.dark && v.lightning && v.tears);
+  assert.equal(v.color, "#333d48");
+});
+test("perasaan senang tidak menghapus sedih", () => {
+  const v = emotionVisual(["Happy", "Sad"]);
+  assert.ok(v.bright && v.tears);
+});
+test("cemas, lelah, dan kesepian memiliki perilaku tersendiri", () => {
+  assert.ok(emotionVisual(["Anxious"]).nervous);
+  assert.ok(emotionVisual(["Tired"]).sleepy);
+  assert.ok(emotionVisual(["Lonely"]).close);
+});
+test("muak mendapat warna gelap paling kuat tanpa menghapus efek lain", () =>
+  assert.equal(dominantMood(["Happy", "Angry", "Disgusted"]), "Disgusted"));
+test("pilihan kosong tetap diterima", () => {
+  assert.deepEqual(cleanFeelings([]), []);
+  assert.ok(composeResponse([], "").length > 20);
+});
+test("pilihan ilegal dan duplikat dibuang", () =>
+  assert.deepEqual(cleanFeelings(["Sad", "Sad", "wrong", null, "Angry"]), [
+    "Sad",
+    "Angry",
+  ]));
+test("semua perasaan punya respons lokal", () => {
+  for (const m of emotionList) {
+    const s = composeResponse([m.name], "");
+    assert.ok(s.length > 30);
+    assert.ok(s.length < 600);
+    assert.doesNotMatch(s, /diagnosis|pasti sembuh|semua akan baik|Love, Couv/);
+  }
+});
+test("40 respons terbaru tidak diulang, bahkan dengan random sama", () => {
+  const recent: string[] = [];
+  for (let i = 0; i < 32; i++) {
+    const r = composeResponse(["Sad"], "", recent, () => 0);
+    assert.ok(!recent.includes(r));
+    recent.push(r);
+  }
+  assert.equal(new Set(recent).size, 32);
+});
+test("konteks pekerjaan direspons tanpa mengutip isi privat", () => {
+  const s = composeResponse(
+    ["Tired"],
+    "Deadline kantor menyulitkan hari ini",
+    [],
+    () => 0,
+  );
+  assert.match(s, /pekerjaan/);
+  assert.doesNotMatch(s, /Deadline kantor menyulitkan/);
+});
+test("konteks sekolah dan hubungan dikenali dalam bahasa Indonesia", () => {
+  assert.match(
+    composeResponse(["Anxious"], "ujian sekolah", [], () => 0),
+    /belajar/,
+  );
+  assert.match(
+    composeResponse(["Sad"], "aku rindu teman", [], () => 0),
+    /orang dekat/,
+  );
+});
+test("respons campuran mengakui lebih dari satu rasa", () =>
+  assert.match(
+    composeResponse(["Happy", "Sad"], "", [], () => 0),
+    /senang, sedih.*bersamaan/,
+  ));
+test("catatan bukan HTML atau instruksi untuk generator", () =>
+  assert.doesNotMatch(
+    composeResponse(["Other"], "<script>alert(1)</script>", [], () => 0),
+    /<script>/,
+  ));
+test("save lama satu perasaan bermigrasi tanpa kehilangan cerita", () => {
+  const s = normalizeSave({
+    version: 1,
+    mood: "Sad",
+    name: "Nimbus",
+    entries: [
+      {
+        id: "old",
+        date: "2026-01-02",
+        mood: "Sad",
+        note: "Catatan sebelumnya.",
+      },
+    ],
+    letters: [
+      {
+        id: "l",
+        date: "2026-01-02T12:00:00Z",
+        mood: "Sad",
+        message: "Pesan lama.",
+        favorite: true,
+        folded: true,
+        style: "Cloud",
+      },
+    ],
   });
+  assert.deepEqual(s.feelings, ["Sad"]);
+  assert.deepEqual(s.entries[0].feelings, ["Sad"]);
+  assert.equal(s.entries[0].note, "Catatan sebelumnya.");
+  assert.equal(s.letters[0].message, "Pesan lama.");
 });
-test("a story about work has work-specific context", () => {
-  const text = createMessage("Tired", "My work deadline is tomorrow", "Couv");
-  assert.match(text, /deadline/);
-  assert.match(text, /earn your rest/);
+test("save multi-perasaan bertahan setelah dibaca ulang", () => {
+  const s = normalizeSave({
+    ...initialSave,
+    feelings: ["Sad", "Angry", "Disgusted"],
+  });
+  assert.deepEqual(s.feelings, ["Sad", "Angry", "Disgusted"]);
+  assert.equal(s.mood, "Disgusted");
 });
-test("a story about school has learning-specific context", () =>
-  assert.match(
-    createMessage("Anxious", "An exam at school", "Couv"),
-    /One result/,
-  ));
-test("relationship context is handled gently", () =>
-  assert.match(
-    createMessage("Sad", "I miss my friend", "Couv"),
-    /understanding matters/,
-  ));
-test("blank story is allowed and does not pretend the user told a story", () =>
-  assert.doesNotMatch(createMessage("Calm", "", "Couv"), /trusting/));
-test("stories are not quoted or interpolated into letters", () => {
-  const text = createMessage("Other", "<script>bad()</script>", "Couv");
-  assert.doesNotMatch(text, /<script>/);
+test("save rusak tidak merusak dunia", () => {
+  storage("{wrong");
+  assert.equal(loadSave().version, 1);
+  const s = normalizeSave({
+    version: 1,
+    entries: [null, { date: 42 }],
+    letters: [{}],
+    flowers: [{}],
+    feelings: ["Unknown"],
+  });
+  assert.deepEqual(s.entries, []);
+  assert.deepEqual(s.letters, []);
+  assert.deepEqual(s.feelings, []);
 });
-test("new letters get unique IDs and are initially unfolded", () => {
-  const a = makeLetter("Happy", "", "Couv"),
-    b = makeLetter("Happy", "", "Couv");
-  assert.notEqual(a.id, b.id);
-  assert.equal(a.folded, false);
-  assert.equal(a.favorite, false);
-  assert.equal(a.style, "Cloud");
-});
-test("dates use local calendar components, not UTC conversion", () =>
-  assert.equal(localDate(new Date(2026, 0, 3, 23, 30)), "2026-01-03"));
-test("a new guest has everything needed to begin", () => {
+test("save baru sunyi, tanpa pilihan perasaan wajib", () => {
   storage(null);
   const s = loadSave();
   assert.equal(s.name, "Couv");
-  assert.equal(s.dewdrops, 120);
   assert.equal(s.preferences.mute, true);
-  assert.deepEqual(s.entries, []);
+  assert.deepEqual(s.feelings, []);
 });
-test("missing and corrupt saves gracefully start fresh", () => {
-  storage("{bad");
-  assert.equal(loadSave().version, 1);
-  storage('{"version":7}');
-  assert.equal(loadSave().name, "Couv");
-});
-test("valid guest progress survives a load", () => {
-  storage(
-    JSON.stringify({
-      ...initialSave,
-      name: "Nimbus",
-      dewdrops: 174,
-      mood: "Happy",
-    }),
-  );
-  const s = loadSave();
-  assert.equal(s.name, "Nimbus");
-  assert.equal(s.dewdrops, 174);
-  assert.equal(s.mood, "Happy");
-});
-test("newly introduced preferences receive defaults", () => {
-  storage(
-    JSON.stringify({ version: 1, name: "Couv", preferences: { mute: false } }),
-  );
-  const s = loadSave();
-  assert.equal(s.preferences.mute, false);
-  assert.equal(s.preferences.fallback, false);
-  assert.equal(s.preferences.music, 35);
-});
-test("unknown moods and excessively long names are normalized", () => {
-  storage(
-    JSON.stringify({ version: 1, name: "x".repeat(80), mood: "invalid" }),
-  );
-  const s = loadSave();
+test("nama, saldo, dan volume dibatasi saat memuat", () => {
+  const s = normalizeSave({
+    version: 1,
+    name: "x".repeat(200),
+    dewdrops: -400,
+    preferences: { music: 1000, ambient: -3, mute: "yes" },
+  });
   assert.equal(s.name.length, 24);
-  assert.equal(s.mood, "Calm");
-});
-test("fresh save instances do not mutate defaults", () => {
-  storage(null);
-  const a = loadSave();
-  a.owned.push("extra");
-  assert.ok(!initialSave.owned.includes("extra"));
-});
-test("malformed journal records are discarded instead of crashing the calendar", () => {
-  storage(
-    JSON.stringify({
-      version: 1,
-      entries: [null, { date: 42 }, "bad"],
-      letters: [{}],
-      flowers: [{}],
-    }),
-  );
-  const s = loadSave();
-  assert.deepEqual(s.entries, []);
-  assert.deepEqual(s.letters, []);
-  assert.deepEqual(s.flowers, []);
-});
-test("balances and sound preferences are bounded", () => {
-  storage(
-    JSON.stringify({
-      version: 1,
-      dewdrops: -400,
-      preferences: { music: 1000, ambient: -5, sfx: "loud", mute: "yes" },
-    }),
-  );
-  const s = loadSave();
   assert.equal(s.dewdrops, 0);
   assert.equal(s.preferences.music, 100);
   assert.equal(s.preferences.ambient, 0);
-  assert.equal(s.preferences.sfx, 55);
   assert.equal(s.preferences.mute, true);
+});
+test("catatan lokal memiliki semua perasaan dan ID unik", () => {
+  const a = makeLetter(["Sad", "Angry"], "", "Couv"),
+    b = makeLetter(["Sad"], "", "Couv");
+  assert.deepEqual(a.feelings, ["Sad", "Angry"]);
+  assert.notEqual(a.id, b.id);
+  assert.equal(a.favorite, false);
+});
+test("tanggal mengikuti kalender lokal", () =>
+  assert.equal(localDate(new Date(2026, 0, 3, 23, 30)), "2026-01-03"));
+test("save baru tidak memodifikasi nilai default", () => {
+  const a = normalizeSave(null);
+  a.feelings.push("Sad");
+  assert.deepEqual(initialSave.feelings, []);
 });

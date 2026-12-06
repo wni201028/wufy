@@ -1,59 +1,62 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight,
+  ArrowUpRight,
   Mic,
   Square,
   Trash2,
-  CalendarDays,
-  Heart,
   ShieldCheck,
-  Feather,
   ChevronLeft,
   ChevronRight,
   Play,
+  PenLine,
+  ArrowLeft,
+  Check,
 } from "lucide-react";
-import { moods, localDate, type Entry, type Mood } from "../game/logic";
+import {
+  emotionList,
+  moodLabel,
+  cleanFeelings,
+  localDate,
+  type Entry,
+  type Mood,
+} from "../game/logic";
 import { getVoice } from "../game/voice";
-export function EmotionSystem({
-  name,
-  current,
-  onSubmit,
-  entries,
-}: {
-  name: string;
-  current: Mood;
-  onSubmit: (mood: Mood, note: string, voice?: Blob) => Promise<void>;
-  entries: Entry[];
-}) {
-  const [tab, setTab] = useState("checkin");
-  const [selected, setSelected] = useState<Mood>(current);
-  const [note, setNote] = useState("");
-  const [recording, setRecording] = useState(false);
-  const [voice, setVoice] = useState<Blob>();
-  const [seconds, setSeconds] = useState(0);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const voiceUrl = useRef<string>("");
-  const [preview, setPreview] = useState("");
-  useEffect(
-    () => () => {
+import { MoodIcon } from "./MoodIcon";
+function useRecorder() {
+  const [recording, setRecording] = useState(false),
+    [voice, setVoice] = useState<Blob>(),
+    [seconds, setSeconds] = useState(0),
+    [error, setError] = useState(""),
+    [preview, setPreview] = useState("");
+  const recorder = useRef<MediaRecorder | null>(null),
+    stream = useRef<MediaStream | null>(null),
+    mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (recorder.current?.state === "recording") recorder.current.stop();
       stream.current?.getTracks().forEach((t) => t.stop());
-      if (voiceUrl.current) URL.revokeObjectURL(voiceUrl.current);
-    },
-    [],
-  );
+    };
+  }, []);
+  useEffect(() => {
+    if (!voice) {
+      setPreview("");
+      return;
+    }
+    const url = URL.createObjectURL(voice);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [voice]);
   useEffect(() => {
     if (!recording) return;
-    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(timer);
+    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
   }, [recording]);
   useEffect(() => {
     if (seconds >= 120 && recording) recorder.current?.stop();
   }, [seconds, recording]);
-  async function record() {
+  async function toggle() {
     if (recording) {
       recorder.current?.stop();
       return;
@@ -61,284 +64,355 @@ export function EmotionSystem({
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
         setError(
-          "Voice recording isn’t supported here. You can always write instead.",
+          "Rekaman tidak didukung di perangkat ini. Teks tetap bisa dipakai.",
         );
         return;
       }
-      stream.current = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-      });
-      const r = new MediaRecorder(stream.current);
+      const media = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mounted.current) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      stream.current = media;
+      const r = new MediaRecorder(media);
       recorder.current = r;
       const chunks: BlobPart[] = [];
       r.ondataavailable = (e) => {
         if (e.data.size) chunks.push(e.data);
       };
+      r.onerror = () => {
+        media.getTracks().forEach((t) => t.stop());
+        if (mounted.current) {
+          setRecording(false);
+          setError("Rekaman terhenti. Kamu bisa mencoba lagi.");
+        }
+      };
       r.onstop = () => {
-        const blob = new Blob(chunks, { type: r.mimeType });
-        setVoice(blob);
-        if (voiceUrl.current) URL.revokeObjectURL(voiceUrl.current);
-        voiceUrl.current = URL.createObjectURL(blob);
-        setPreview(voiceUrl.current);
-        setRecording(false);
-        stream.current?.getTracks().forEach((t) => t.stop());
+        media.getTracks().forEach((t) => t.stop());
+        if (mounted.current) {
+          setVoice(new Blob(chunks, { type: r.mimeType }));
+          setRecording(false);
+        }
       };
       setSeconds(0);
       setError("");
       r.start();
       setRecording(true);
     } catch {
+      stream.current?.getTracks().forEach((t) => t.stop());
       setError(
-        "Microphone access wasn’t available. Your words are just as welcome in writing.",
+        "Mikrofon belum bisa dipakai. Kamu tetap bisa menulis atau memilih perasaan.",
       );
     }
   }
+  return {
+    recording,
+    voice,
+    seconds,
+    error,
+    preview,
+    toggle,
+    clear: () => setVoice(undefined),
+  };
+}
+export function EmotionSystem({
+  feelings,
+  onChange,
+  onSubmit,
+  onBack,
+  note,
+  onNote,
+}: {
+  feelings: Mood[];
+  onChange: (m: Mood[]) => void;
+  onSubmit: (m: Mood[], note: string, voice?: Blob) => Promise<string>;
+  onBack: () => void;
+  note: string;
+  onNote: (n: string) => void;
+}) {
+  const [writing, setWriting] = useState(!!note),
+    [response, setResponse] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const rec = useRecorder();
   async function submit() {
+    if (busy || rec.recording) return;
     setBusy(true);
     setError("");
     try {
-      await onSubmit(selected, note.trim(), voice);
+      setResponse(await onSubmit(feelings, note.trim(), rec.voice));
+      onNote("");
+      rec.clear();
     } catch {
       setError(
-        "We couldn’t save that just now. Your words are still here. Please try again.",
+        "Belum tersimpan. Ceritamu masih di sini; coba lagi kalau siap.",
       );
     } finally {
       setBusy(false);
     }
   }
   return (
-    <>
-      <div className="segmented">
-        <button
-          className={tab === "checkin" ? "active" : ""}
-          onClick={() => setTab("checkin")}
-        >
-          <Heart size={15} /> A little check-in
-        </button>
-        <button
-          className={tab === "calendar" ? "active" : ""}
-          onClick={() => setTab("calendar")}
-        >
-          <CalendarDays size={15} /> Mood calendar
-        </button>
+    <section className="feelings-content" aria-label="Perasaan">
+      <div className="section-heading">
+        <span className="eyebrow">RUANG UNTUK SEMUANYA</span>
+        <h1>Lagi terasa apa?</h1>
+        <p>Boleh lebih dari satu. Tidak harus dijelaskan.</p>
       </div>
-      {tab === "checkin" ? (
-        <>
-          <div className="section-heading">
-            <span className="eyebrow">ALL OF YOU IS WELCOME HERE</span>
-            <h2>How’s your heart today?</h2>
-            <p>No right or wrong answers. {name} is here to listen.</p>
-          </div>
-          <div className="mood-grid">
-            {moods.map((m) => (
-              <button
-                key={m.name}
-                className={`mood-card ${selected === m.name ? "selected" : ""}`}
-                onClick={() => setSelected(m.name)}
-                aria-pressed={selected === m.name}
-              >
-                <span style={{ background: m.color }}>{m.icon}</span>
-                {m.name}
-              </button>
-            ))}
-          </div>
-          <label className="input-label" htmlFor="story">
-            <Feather size={15} /> A little more, if you’d like{" "}
-            <span>optional</span>
-          </label>
+      <div className="mood-grid">
+        {emotionList.map((m) => (
+          <button
+            key={m.name}
+            className={`mood-card ${feelings.includes(m.name) ? "selected" : ""}`}
+            style={{ "--mood-color": m.color } as React.CSSProperties}
+            aria-pressed={feelings.includes(m.name)}
+            aria-label={m.label}
+            onClick={() => {
+              onChange(
+                feelings.includes(m.name)
+                  ? feelings.filter((f) => f !== m.name)
+                  : [...feelings, m.name],
+              );
+              setResponse("");
+            }}
+          >
+            <MoodIcon mood={m.name} size={17} />
+            <span>{m.label}</span>
+            {feelings.includes(m.name) && (
+              <Check size={12} className="mood-check" />
+            )}
+          </button>
+        ))}
+      </div>
+      {feelings.length > 0 && (
+        <button
+          className="text-button clear-feelings"
+          onClick={() => {
+            onChange([]);
+            setResponse("");
+          }}
+        >
+          Lepas semua pilihan
+        </button>
+      )}
+      {!writing ? (
+        <button className="story-toggle" onClick={() => setWriting(true)}>
+          <PenLine size={17} />
+          <span>Kalau ingin cerita</span>
+          <ArrowUpRight size={16} />
+        </button>
+      ) : (
+        <div className="story-editor">
+          <label htmlFor="story">Aku dengar.</label>
           <textarea
             id="story"
-            maxLength={3000}
             value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="What’s taking up space in your mind? You don’t have to find the perfect words."
+            maxLength={3000}
+            onChange={(e) => onNote(e.target.value)}
+            placeholder="Mulai dari mana saja…"
             rows={4}
           />
           <div className="record-row">
             <button
-              className={`text-button ${recording ? "recording" : ""}`}
-              onClick={() => void record()}
+              className={`text-button ${rec.recording ? "recording" : ""}`}
+              onClick={() => void rec.toggle()}
             >
-              {recording ? <Square size={15} /> : <Mic size={16} />}{" "}
-              {recording
-                ? `Stop recording · ${seconds}s`
-                : "Leave a voice note"}
+              {rec.recording ? <Square size={14} /> : <Mic size={15} />}
+              {rec.recording
+                ? `Selesai rekam · ${rec.seconds} dtk`
+                : "Rekam suara"}
             </button>
             <span>{note.length}/3000</span>
           </div>
-          {voice && (
+          {rec.voice && (
             <div className="voice-preview">
-              <audio controls src={preview} />
+              <audio controls src={rec.preview} />
               <button
                 className="icon-button"
-                aria-label="Remove voice note"
-                onClick={() => {
-                  setVoice(undefined);
-                  setPreview("");
-                  URL.revokeObjectURL(voiceUrl.current);
-                }}
+                aria-label="Hapus rekaman"
+                onClick={rec.clear}
               >
-                <Trash2 size={16} />
+                <Trash2 size={15} />
               </button>
             </div>
           )}
-          {error && (
-            <p className="inline-error" role="alert">
-              {error}
+          {rec.error && (
+            <p className="inline-error" role="status">
+              {rec.error}
             </p>
           )}
-          <p className="privacy-note">
-            <ShieldCheck size={14} /> Just for you. Your story and voice stay on
-            this device.
-          </p>
-          <button
-            className="primary wide"
-            onClick={() => void submit()}
-            disabled={recording || busy}
-          >
-            {busy ? "Making a little space…" : `Share a moment with ${name}`}
-            <ArrowRight size={17} />
-          </button>
-          <p className="small-center">
-            A feeling is enough. You don’t have to tell a story.
-          </p>
-        </>
-      ) : (
-        <MoodCalendar entries={entries} />
+          <small className="privacy-note">
+            <ShieldCheck size={12} /> Tersimpan di perangkatmu. Tidak dikirim ke
+            layanan AI.
+          </small>
+        </div>
       )}
-    </>
+      {error && (
+        <p className="inline-error" role="alert">
+          {error}
+        </p>
+      )}
+      {response ? (
+        <div className="companion-response" role="status">
+          <span className="response-source">
+            <span className="live-dot" />
+            Couv
+          </span>
+          <p>{response}</p>
+          <button className="text-button" onClick={onBack}>
+            Kembali duduk bersama <ArrowUpRight size={14} />
+          </button>
+        </div>
+      ) : (
+        <button
+          className="primary wide"
+          disabled={busy || rec.recording}
+          onClick={() => void submit()}
+        >
+          {busy
+            ? "Sebentar…"
+            : note.trim() || rec.voice
+              ? "Simpan ceritaku"
+              : "Cukup ini dulu"}
+          <ArrowUpRight size={16} />
+        </button>
+      )}
+    </section>
   );
 }
 export function MoodCalendar({ entries }: { entries: Entry[] }) {
   const [month, setMonth] = useState(
-    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-  );
-  const [selected, setSelected] = useState(localDate());
-  const [audio, setAudio] = useState("");
-  const [error, setError] = useState("");
+      () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+    ),
+    [selected, setSelected] = useState(localDate()),
+    [audio, setAudio] = useState(""),
+    [error, setError] = useState("");
   useEffect(
     () => () => {
       if (audio) URL.revokeObjectURL(audio);
     },
     [audio],
   );
-  const year = month.getFullYear(),
+  const y = month.getFullYear(),
     m = month.getMonth(),
-    offset = (new Date(year, m, 1).getDay() + 6) % 7,
-    days = new Date(year, m + 1, 0).getDate();
-  const inMonth = entries.filter((e) =>
-    e.date.startsWith(`${year}-${String(m + 1).padStart(2, "0")}`),
-  );
-  const weekAgo = new Date();
-  weekAgo.setDate(weekAgo.getDate() - 6);
-  const weekly = entries.filter((e) => e.date >= localDate(weekAgo));
+    offset = (new Date(y, m, 1).getDay() + 6) % 7,
+    days = new Date(y, m + 1, 0).getDate();
   const forDay = entries.filter((e) => e.date === selected);
   async function play(id: string) {
     try {
-      const blob = await getVoice(id);
-      if (blob) {
-        setAudio(URL.createObjectURL(blob));
-        setError("");
-      } else setError("This recording isn’t available on this device.");
+      const b = await getVoice(id);
+      if (b) setAudio(URL.createObjectURL(b));
+      else setError("Rekaman tidak ditemukan di perangkat ini.");
     } catch {
-      setError("This recording couldn’t be opened.");
+      setError("Rekaman belum bisa dibuka.");
     }
   }
   return (
     <>
-      <div className="section-heading">
-        <span className="eyebrow">EVERY DAY TELLS A LITTLE STORY</span>
-        <h2>Your days, in color.</h2>
-        <p>A place to remember, not a measure of how you’re doing.</p>
-      </div>
       <div className="calendar-heading">
         <button
           className="icon-button"
-          aria-label="Previous month"
-          onClick={() => setMonth(new Date(year, m - 1, 1))}
+          aria-label="Bulan sebelumnya"
+          onClick={() => setMonth(new Date(y, m - 1, 1))}
         >
           <ChevronLeft size={18} />
         </button>
         <h3>
-          {month.toLocaleDateString(undefined, {
+          {month.toLocaleDateString("id-ID", {
             month: "long",
             year: "numeric",
           })}
         </h3>
         <button
           className="icon-button"
-          aria-label="Next month"
-          onClick={() => setMonth(new Date(year, m + 1, 1))}
+          aria-label="Bulan berikutnya"
+          onClick={() => setMonth(new Date(y, m + 1, 1))}
         >
           <ChevronRight size={18} />
         </button>
       </div>
       <div className="calendar-grid">
-        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+        {["S", "S", "R", "K", "J", "S", "M"].map((d, i) => (
           <span className="weekday" key={i}>
             {d}
           </span>
         ))}
         {Array.from({ length: offset }, (_, i) => (
-          <span key={`empty${i}`} />
+          <span key={`empty-${i}`} />
         ))}
         {Array.from({ length: days }, (_, i) => {
-          const date = `${year}-${String(m + 1).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`;
-          const entry = entries.filter((e) => e.date === date).at(-1);
-          const mood = moods.find((m) => m.name === entry?.mood);
+          const date = `${y}-${String(m + 1).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`,
+            e = entries.filter((e) => e.date === date).at(-1),
+            fs = e ? cleanFeelings(e.feelings, [e.mood]) : [];
           return (
             <button
               key={date}
-              className={`calendar-day ${date === selected ? "selected" : ""} ${date === localDate() ? "today" : ""}`}
-              style={{ background: mood?.color }}
+              className={`calendar-day ${selected === date ? "selected" : ""} ${date === localDate() ? "today" : ""}`}
               onClick={() => setSelected(date)}
+              aria-label={`${i + 1} ${month.toLocaleDateString("id-ID", { month: "long" })}${fs.length ? ": " + fs.map(moodLabel).join(", ") : ""}`}
             >
               <small>{i + 1}</small>
-              {mood && <span aria-label={mood.name}>{mood.icon}</span>}
+              <div>
+                {fs.slice(0, 3).map((f) => (
+                  <i
+                    key={f}
+                    style={{
+                      background: emotionList.find((m) => m.name === f)?.color,
+                    }}
+                  />
+                ))}
+              </div>
             </button>
           );
         })}
       </div>
-      <div className="calendar-summary">
-        <div>
-          <strong>{new Set(weekly.map((e) => e.date)).size}</strong>
-          <span>days checked in this week</span>
-        </div>
-        <div>
-          <strong>{new Set(inMonth.map((e) => e.date)).size}</strong>
-          <span>little pauses this month</span>
-        </div>
-      </div>
       <h3 className="day-title">
-        {new Date(selected + "T12:00:00").toLocaleDateString(undefined, {
-          month: "long",
+        {new Date(selected + "T12:00:00").toLocaleDateString("id-ID", {
           day: "numeric",
+          month: "long",
         })}
       </h3>
       {forDay.length ? (
         forDay.map((e) => (
           <article className="journal-entry" key={e.id}>
-            <span className="entry-mood">
-              {moods.find((m) => m.name === e.mood)?.icon} {e.mood}
-            </span>
-            <p>{e.note || "A feeling, quietly noticed."}</p>
+            <div className="entry-feelings">
+              {cleanFeelings(e.feelings, [e.mood]).map((f) => (
+                <span key={f}>
+                  <MoodIcon mood={f} size={13} />
+                  {moodLabel(f)}
+                </span>
+              ))}
+            </div>
+            <p>{e.note || "Tanpa cerita. Tetap punya tempat."}</p>
             {e.voiceId && (
               <button
                 className="text-button"
                 onClick={() => void play(e.voiceId!)}
               >
-                <Play size={14} /> Listen to your voice note
+                <Play size={13} /> Putar rekaman
               </button>
             )}
           </article>
         ))
       ) : (
         <p className="empty-note">
-          No check-in on this day. There’s nothing to catch up on.
+          Tidak ada catatan. Tidak ada yang perlu dikejar.
         </p>
       )}
-      {audio && <audio src={audio} controls autoPlay />}
-      {error && <p role="alert">{error}</p>}
+      {audio && (
+        <audio src={audio} controls autoPlay aria-label="Rekaman ceritamu" />
+      )}
+      {error && (
+        <p className="inline-error" role="status">
+          {error}
+        </p>
+      )}
     </>
+  );
+}
+export function BackToForest({ onClick }: { onClick: () => void }) {
+  return (
+    <button className="back-link" onClick={onClick}>
+      <ArrowLeft size={15} /> Hutan
+    </button>
   );
 }

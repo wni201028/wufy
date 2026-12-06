@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { ArrowRight, Heart, Mail, Sparkles, Check, X } from "lucide-react";
-import { useDialogFocus } from "./useDialogFocus";
-import type { Letter } from "../game/logic";
+import { useState } from 'react';
+import { Heart, NotebookPen, Sparkles } from 'lucide-react';
+import { moodLabel, type Letter, type Entry } from '../game/logic';
+import { MoodCalendar } from './EmotionSystem';
 export function Origami({
   style = "Butterfly",
   className = "",
@@ -14,7 +14,7 @@ export function Origami({
       viewBox="0 0 120 100"
       fill="none"
       className={`origami ${className}`}
-      aria-label={`${style} paper keepsake`}
+      aria-label={`${style} lipatan kertas`}
       role="img"
     >
       {style === "Heart" ? (
@@ -67,211 +67,8 @@ export function Origami({
     </svg>
   );
 }
-export function AffirmationLetter({
-  letter,
-  name,
-  onFold,
-  onFavorite,
-  onClose,
-}: {
-  letter: Letter;
-  name: string;
-  onFold: () => void;
-  onFavorite: () => void;
-  onClose: () => void;
-}) {
-  const [stage, setStage] = useState(letter.folded ? "read" : "envelope");
-  const dialog = useDialogFocus(onClose);
-  return (
-    <div
-      ref={dialog}
-      tabIndex={-1}
-      className="letter-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`A letter from ${name}`}
-    >
-      <button
-        className="close-letter icon-button"
-        aria-label="Close letter"
-        onClick={onClose}
-      >
-        <X size={22} />
-      </button>
-      {stage === "envelope" ? (
-        <div className="letter-arrival">
-          <span className="eyebrow">A LITTLE SOMETHING, JUST FOR YOU</span>
-          <button
-            className="magic-envelope"
-            aria-label="Open your letter"
-            onClick={() => setStage("read")}
-          >
-            <Mail size={104} strokeWidth={0.8} />
-            <span>♡</span>
-            <i>✧</i>
-          </button>
-          <h2>{name} wrote you a letter.</h2>
-          <p>There’s no rush. Open it when you’re ready.</p>
-          <button className="primary" onClick={() => setStage("read")}>
-            Open my letter <ArrowRight size={17} />
-          </button>
-        </div>
-      ) : stage === "folded" ? (
-        <div className="folded-arrival">
-          <div className="keepsake-halo">
-            <Origami style={letter.style} />
-            <Sparkles className="keepsake-sparkle" size={23} />
-          </div>
-          <span className="eyebrow">A FEELING, HELD WITH CARE</span>
-          <h2>A small thing to keep.</h2>
-          <p>
-            Your letter has become a little {letter.style.toLowerCase()}{" "}
-            keepsake.
-            <br />
-            Its words will always be waiting in your collection.
-          </p>
-          <button className="primary" onClick={onClose}>
-            <Check size={17} /> Take it to my collection
-          </button>
-        </div>
-      ) : (
-        <div className="paper-wrapper">
-          <article
-            className={`letter-paper paper-${letter.style.toLowerCase()}`}
-          >
-            <div className="paper-top">
-              <span>COUV POST · A LETTER FOR YOU</span>
-              <span>✧</span>
-            </div>
-            <p className="letter-date">
-              {new Date(letter.date).toLocaleDateString(undefined, {
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </p>
-            <h2>Dear little human,</h2>
-            <div className="letter-message">{letter.message}</div>
-            <div className="paper-bottom">
-              a little cloud, a safe little world. <Heart size={15} />
-            </div>
-          </article>
-          <div className="letter-actions">
-            <button
-              className={`secondary ${letter.favorite ? "favorited" : ""}`}
-              onClick={onFavorite}
-            >
-              <Heart
-                size={17}
-                fill={letter.favorite ? "currentColor" : "none"}
-              />
-              {letter.favorite ? "A favorite" : "Keep close"}
-            </button>
-            {!letter.folded ? (
-              <button
-                className="primary"
-                onClick={() => {
-                  onFold();
-                  setStage("folded");
-                }}
-              >
-                Fold into a keepsake <Sparkles size={16} />
-              </button>
-            ) : (
-              <button className="primary" onClick={onClose}>
-                Back to my little world <ArrowRight size={16} />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-export function OrigamiCollection({
-  letters,
-  onOpen,
-  onCheckin,
-}: {
-  letters: Letter[];
-  onOpen: (id: string) => void;
-  onCheckin: () => void;
-}) {
-  const [favorites, setFavorites] = useState(false);
-  const filtered = letters.filter((l) => !favorites || l.favorite);
-  return (
-    <>
-      <div className="section-heading">
-        <span className="eyebrow">WORDS THAT STAY WITH YOU</span>
-        <h2>A little collection of care.</h2>
-        <p>Every feeling leaves a little something beautiful.</p>
-      </div>
-      <div className="collection-tabs">
-        <button
-          className={!favorites ? "active" : ""}
-          onClick={() => setFavorites(false)}
-        >
-          All letters <span>{letters.length}</span>
-        </button>
-        <button
-          className={favorites ? "active" : ""}
-          onClick={() => setFavorites(true)}
-        >
-          <Heart size={14} /> Kept close
-        </button>
-      </div>
-      {filtered.length ? (
-        <div className="letter-grid">
-          {filtered
-            .slice()
-            .reverse()
-            .map((l) => (
-              <button
-                className="letter-tile"
-                key={l.id}
-                onClick={() => onOpen(l.id)}
-              >
-                <span className="letter-tile-art">
-                  <Origami style={l.style} />
-                  {l.favorite && (
-                    <Heart
-                      className="tile-heart"
-                      size={14}
-                      fill="currentColor"
-                    />
-                  )}
-                </span>
-                <span className="tile-mood">
-                  A little {l.mood.toLowerCase()} moment
-                </span>
-                <span className="tile-date">
-                  {new Date(l.date).toLocaleDateString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                  })}{" "}
-                  · {l.folded ? l.style + " keepsake" : "Unfolded letter"}
-                </span>
-              </button>
-            ))}
-        </div>
-      ) : (
-        <div className="empty-state">
-          <Origami />
-          <h3>
-            {favorites
-              ? "Keep a little kindness close."
-              : "Your first letter is waiting to happen."}
-          </h3>
-          <p>
-            {favorites
-              ? "Tap the heart on a letter to find it here."
-              : "Share a feeling and Couv will make something just for you."}
-          </p>
-          <button className="primary" onClick={onCheckin}>
-            A moment for me <ArrowRight size={16} />
-          </button>
-        </div>
-      )}
-    </>
-  );
+export function Notes({letters,entries,onFavorite}:{letters:Letter[];entries:Entry[];onFavorite:(id:string)=>void}){
+ const [tab,setTab]=useState('journal'),[favorites,setFavorites]=useState(false);
+ const filtered=letters.filter(l=>!favorites||l.favorite).slice().reverse();
+ return <section className="notes-content"><div className="section-heading"><span className="eyebrow">TIDAK ADA HARI YANG DINILAI</span><h1>Jejak kecil.</h1></div><div className="segmented"><button className={tab==='journal'?'active':''} onClick={()=>setTab('journal')}><NotebookPen size={15}/>Catatan</button><button className={tab==='couv'?'active':''} onClick={()=>setTab('couv')}><Sparkles size={15}/>Dari Couv</button></div>{tab==='journal'?<MoodCalendar entries={entries}/>:<><button className={`text-button favorite-filter ${favorites?'active':''}`} aria-pressed={favorites} onClick={()=>setFavorites(!favorites)}><Heart size={14} fill={favorites?'currentColor':'none'}/>Disimpan dekat</button>{filtered.length?filtered.map(l=><article className="saved-response" key={l.id}><div><span>{new Date(l.date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})} · {(l.feelings||[l.mood]).map(moodLabel).join(', ')}</span><button className="icon-button" aria-label={l.favorite?'Lepas favorit':'Simpan favorit'} onClick={()=>onFavorite(l.id)}><Heart size={16} fill={l.favorite?'currentColor':'none'}/></button></div><p>{l.message}</p></article>):<div className="empty-state"><Origami style="Star"/><p>{favorites?'Belum ada yang ditandai.':'Belum ada catatan dari Couv. Tidak perlu buru-buru.'}</p></div>}</>}</section>
 }

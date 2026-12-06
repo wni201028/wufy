@@ -4,7 +4,7 @@ const config: CapacitorConfig = {
   appId: "com.couv.sanctuary",
   appName: "COUV",
   webDir: "dist",
-  backgroundColor: "#f8f6f2",
+  backgroundColor: "#071b24",
   server: {
     // Serve bundled assets on a secure local origin; never load the preview URL.
     androidScheme: "https",
@@ -12,10 +12,10 @@ const config: CapacitorConfig = {
     cleartext: false,
   },
   plugins: {
-    SystemBars: { insetsHandling: "native", style: "LIGHT" },
+    SystemBars: { insetsHandling: "native", style: "DARK", hidden: true },
   },
   android: {
-    backgroundColor: "#f8f6f2",
+    backgroundColor: "#071b24",
     allowMixedContent: false,
     captureInput: true,
     minWebViewVersion: 111,

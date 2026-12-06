@@ -14,9 +14,9 @@ export async function shareNativeSave(json: string, filename: string) {
   });
   try {
     await Share.share({
-      title: "My COUV keepsakes",
+      title: "Catatan COUV-ku",
       url: result.uri,
-      dialogTitle: "Save your COUV keepsakes",
+      dialogTitle: "Simpan catatan COUV",
     });
   } catch (error) {
     // Dismissing the system chooser is not an export failure.

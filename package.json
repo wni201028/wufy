@@ -1,13 +1,13 @@
 {
   "name": "couv",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
-    "test": "node --experimental-strip-types --test src/game/logic.test.ts",
-    "test:e2e": "node scripts/verify.mjs && node scripts/verify-activities.mjs",
+    "test": "node --experimental-strip-types --test src/game/*.test.ts",
+    "test:e2e": "node scripts/verify.mjs && node --experimental-strip-types scripts/verify-activities.mjs",
     "screenshots": "node scripts/screenshot.mjs",
     "format": "prettier --write src scripts *.json vite.config.ts index.html README.md",
     "android:sync": "npm run build && cap sync android",
